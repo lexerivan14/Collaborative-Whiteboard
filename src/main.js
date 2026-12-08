@@ -1,7 +1,8 @@
 // Wires the whiteboard together.
 
 import { createModel } from './model.js';
-import { createView } from './coords.js';
+import { createCamera, fitView, zoomAt } from './coords.js';
+import { strokeBounds } from './geometry.js';
 import { createSettings } from './settings.js';
 import { createRenderer } from './renderer.js';
 import { createInput } from './input.js';
@@ -18,8 +19,7 @@ const storage = getLocalStorage();
 const saved = loadBoard(storage);
 const model = createModel({ strokes: saved.strokes });
 const settings = createSettings();
-const view = createView();          // identity until pan and zoom arrive
-const getView = () => view;
+const camera = createCamera();
 
 const canvas = document.getElementById('board');
 
@@ -30,7 +30,7 @@ const input = createInput({
   canvas,
   model,
   settings,
-  getView,
+  camera,
   onChange: () => renderer.requestRender(),
   onStart: () => toolbar.hideTip(),
 });
@@ -39,9 +39,21 @@ renderer = createRenderer({
   gridCanvas: document.getElementById('grid'),
   canvas,
   model,
-  getView,
+  camera,
   getLive: input.current,
 });
+
+// ---------- View ----------
+
+// Room left free around the ink when fitting: the toolbar sits at the bottom.
+function fitInsets() {
+  const bar = document.querySelector('.toolbar').getBoundingClientRect();
+  return { top: 40, right: 40, left: 40, bottom: Math.max(40, window.innerHeight - bar.top + 24) };
+}
+const fit = () => camera.set(fitView(strokeBounds(model.strokes()),
+  { width: window.innerWidth, height: window.innerHeight }, fitInsets()));
+const resetZoom = () => camera.set(zoomAt(camera.get(),
+  { x: window.innerWidth / 2, y: window.innerHeight / 2 }, 1 / camera.get().scale));
 
 // Undo and redo are ignored mid-stroke.
 const undo = () => { if (!input.isDrawing()) model.undo(); };
@@ -63,8 +75,11 @@ async function savePng() {
   else if (result === 'failed') toolbar.notify('Could not create the image');
 }
 
-toolbar = createToolbar({ model, settings, undo, redo, onImport: importFile, onExportPng: savePng });
-createShortcuts({ settings, undo, redo });
+toolbar = createToolbar({
+  model, settings, camera, undo, redo,
+  onImport: importFile, onExportPng: savePng, onFit: fit, onResetZoom: resetZoom,
+});
+createShortcuts({ settings, undo, redo, fit, resetZoom });
 
 // ---------- Saving in this browser ----------
 
@@ -86,4 +101,5 @@ window.whiteboard = {
   get strokes() { return model.strokes(); },
   toJSON: () => JSON.stringify(model.strokes()),
   model,
+  camera,
 };
