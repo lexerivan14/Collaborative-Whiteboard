@@ -5,15 +5,17 @@ import { COLORS } from './settings.js';
 
 const IS_MAC = /Mac|iP/.test(navigator.platform);
 /** Shortcut labels are written Mac-style in the HTML (⌘, ⇧); show Ctrl elsewhere. */
-const keyLabel = (k) => (IS_MAC ? k : k.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+'));
+const keyLabel = (k) => (IS_MAC ? k : k.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+').replace('⇧', 'Shift+'));
 
 /**
  * @param {{model:ReturnType<import('./model.js').createModel>,
  *   settings:ReturnType<import('./settings.js').createSettings>,
+ *   camera:ReturnType<import('./coords.js').createCamera>,
  *   undo:() => void, redo:() => void,
- *   onImport:(file: File) => void, onExportPng:() => void}} opts
+ *   onImport:(file: File) => void, onExportPng:() => void,
+ *   onFit:() => void, onResetZoom:() => void}} opts
  */
-export function createToolbar({ model, settings, undo, redo, onImport, onExportPng }) {
+export function createToolbar({ model, settings, camera, undo, redo, onImport, onExportPng, onFit, onResetZoom }) {
   const toolbar = document.querySelector('.toolbar');
   const canvas = document.getElementById('board');
   const penBtn = document.getElementById('penBtn');
@@ -83,6 +85,19 @@ export function createToolbar({ model, settings, undo, redo, onImport, onExportP
   });
   pngBtn.addEventListener('click', onExportPng);
 
+  // ---------- View ----------
+
+  const zoomBtn = document.getElementById('zoomBtn');
+  document.getElementById('fitBtn').addEventListener('click', onFit);
+  zoomBtn.addEventListener('click', onResetZoom);
+  function showZoom({ scale }) {
+    const pct = Math.round(scale * 100) + '%';
+    zoomBtn.textContent = pct;
+    zoomBtn.setAttribute('aria-label', 'Zoom ' + pct + '. Reset to 100%');
+  }
+  camera.subscribe(showZoom);
+  showZoom(camera.get());
+
   // ---------- Clear (click twice to confirm) ----------
 
   let clearTimer = null;
@@ -123,6 +138,13 @@ export function createToolbar({ model, settings, undo, redo, onImport, onExportP
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
+  });
+
+  // A mouse click on a toolbar button should not keep keyboard focus there;
+  // otherwise holding Space to pan would press the last clicked button again.
+  // Keyboard users still Tab to buttons and press them with Space or Enter.
+  toolbar.addEventListener('mousedown', (e) => {
+    if (e.target instanceof Element && e.target.closest('button')) e.preventDefault();
   });
 
   // ---------- Tooltips ----------
