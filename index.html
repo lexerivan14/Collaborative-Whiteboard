@@ -46,16 +46,31 @@
 
   <span class="sep after-colors" aria-hidden="true"></span>
 
-  <div class="group" role="group" aria-label="Board">
+  <div class="group" role="group" aria-label="History">
     <button class="btn" id="undoBtn" type="button" aria-label="Undo" data-tip="Undo" data-key="⌘Z">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 4 8.5 7.5 12"/><path d="M4 8.5h7.5a4.5 4.5 0 0 1 0 9H9"/></svg>
+    </button>
+    <button class="btn" id="redoBtn" type="button" aria-label="Redo" data-tip="Redo" data-key="⇧⌘Z">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 16 8.5 12.5 12"/><path d="M16 8.5H8.5a4.5 4.5 0 0 0 0 9H11"/></svg>
     </button>
     <button class="btn" id="clearBtn" type="button" aria-label="Clear board" data-tip="Clear board">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12"/><path d="M8 6V4.5h4V6"/><path d="M5.5 6l.8 9.6a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.8-9.6"/></svg>
     </button>
+  </div>
+
+  <span class="sep" aria-hidden="true"></span>
+
+  <div class="group" role="group" aria-label="Files">
+    <button class="btn" id="importBtn" type="button" aria-label="Import JSON" data-tip="Import JSON">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v9"/><path d="m6.5 9 3.5 3.5L13.5 9"/><path d="M4 12.5v2A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg>
+    </button>
     <button class="btn" id="copyBtn" type="button" aria-label="Copy strokes as JSON" data-tip="Copy as JSON">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/></svg>
     </button>
+    <button class="btn" id="pngBtn" type="button" aria-label="Export as PNG image" data-tip="Export PNG">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="11" rx="1.5"/><circle cx="7.5" cy="8.5" r="1.25"/><path d="m16.5 13-3.5-3.5-6.5 6"/></svg>
+    </button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden />
   </div>
 </div>
 

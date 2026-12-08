@@ -99,6 +99,8 @@ html, body {
 .btn:active { background: var(--active); }
 .btn[aria-pressed="true"] { background: var(--active); }
 .btn.confirm { color: var(--danger); background: rgba(224, 62, 62, 0.1); }
+.btn[aria-disabled="true"] { color: rgba(55, 53, 47, 0.3); cursor: default; }
+.btn[aria-disabled="true"]:hover, .btn[aria-disabled="true"]:active { background: transparent; }
 
 
 .colors { gap: 0; }
