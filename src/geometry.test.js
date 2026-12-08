@@ -23,7 +23,7 @@ describe('strokeBounds', () => {
   });
 });
 
-import { elementBounds, hitTest, insideBox, moveElement, fontSize, TEXT, NOTE, normalizeBox, topHit } from './geometry.js';
+import { elementBounds, hitTest, insideBox, moveElement, fontSize, TEXT, NOTE, normalizeBox, topHit, handleAt, handlePoints, resizeBox, scaleElement } from './geometry.js';
 
 const el = (tool, points, extra = {}) => ({ id: tool, tool, points, color: '#37352F', width: 4, ...extra });
 
@@ -107,5 +107,42 @@ describe('boxes and moving', () => {
   it('notes have a sensible default size', () => {
     expect(NOTE.width).toBeGreaterThan(100);
     expect(NOTE.height).toBeGreaterThan(100);
+  });
+});
+
+describe('resizing', () => {
+  const box = { minX: 0, minY: 0, maxX: 100, maxY: 50 };
+
+  it('finds the corner handle under a point, at any zoom', () => {
+    expect(handleAt(box, { x: -4, y: -4 }, 1)).toBe('nw');
+    expect(handleAt(box, { x: 104, y: 54 }, 1)).toBe('se');
+    expect(handleAt(box, { x: 50, y: 25 }, 1)).toBe(null);
+    // At 50% zoom the handles reach twice as far in board units.
+    expect(handleAt(box, { x: 112, y: -12 }, 0.5)).toBe('ne');
+    expect(handlePoints(box, 2).sw).toEqual({ x: -2, y: 52 });
+  });
+
+  it('drags one corner while the opposite one stays', () => {
+    expect(resizeBox(box, 'se', 20, 10)).toEqual({ minX: 0, minY: 0, maxX: 120, maxY: 60 });
+    expect(resizeBox(box, 'nw', 20, 10)).toEqual({ minX: 20, minY: 10, maxX: 100, maxY: 50 });
+    expect(resizeBox(box, 'ne', 0, -10)).toEqual({ minX: 0, minY: -10, maxX: 100, maxY: 50 });
+  });
+
+  it('never turns inside out, and can keep proportions', () => {
+    expect(resizeBox(box, 'se', -500, -500, { min: 5 })).toEqual({ minX: 0, minY: 0, maxX: 5, maxY: 5 });
+    const r = resizeBox(box, 'se', 100, 0, { keepRatio: true });
+    expect([r.maxX - r.minX, r.maxY - r.minY]).toEqual([200, 100]);
+  });
+
+  it('stretches shapes and strokes, and scales text by font size', () => {
+    const rect = { id: 'r', tool: 'rect', points: [{ x: 0, y: 0 }, { x: 100, y: 50 }], color: '#37352F', width: 4 };
+    const to = { minX: 10, minY: 10, maxX: 210, maxY: 60 };
+    expect(scaleElement(rect, box, to).points).toEqual([{ x: 10, y: 10 }, { x: 210, y: 60 }]);
+    expect(scaleElement(rect, box, to).width).toBe(4);
+    const text = { id: 't', tool: 'text', points: [{ x: 0, y: 0 }], text: 'hi', color: '#37352F', width: 4 };
+    const big = scaleElement(text, box, { minX: 0, minY: 0, maxX: 200, maxY: 100 });
+    expect(fontSize(big.width)).toBeCloseTo(fontSize(4) * 2);
+    const tiny = scaleElement(text, box, { minX: 0, minY: 0, maxX: 1, maxY: 1 });
+    expect(tiny.width).toBe(1);
   });
 });

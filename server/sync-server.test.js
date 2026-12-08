@@ -250,15 +250,18 @@ describe('security', () => {
   it('counts updates that wait on missing ones toward the room size limit', async () => {
     await app.close();
     await start({ maxRoomBytes: 400 * 1024, msgBurst: 1000, byteBurst: 64 * 1024 * 1024 });
-    // Strokes that depend on a first update which is never sent: Yjs holds
-    // them back, so they never show on the board or count as strokes.
-    const att = new Y.Doc();
+    // Strokes from a client whose first change (clock 0) is never sent: Yjs
+    // holds them back, so they never show on the board or count as strokes.
     const ups = [];
-    att.on('update', (u) => ups.push(u));
-    att.getArray('strokes').push([stroke('withheld')]);
-    for (let i = 0; i < 20; i++) att.getArray('strokes').push([bigStroke('s' + i)]);
+    for (let i = 0; i < 20; i++) {
+      const att = new Y.Doc();
+      att.clientID = 4242;
+      att.getArray('junk').push(Array.from({ length: i + 1 }, () => 0));   // never sent
+      att.on('update', (u) => ups.push(u));
+      att.getArray('strokes').push([bigStroke('s' + i)]);
+    }
     const { ws, closed } = await rawSocket('room-flood');
-    for (const u of ups.slice(1)) ws.send(syncUpdate(u));
+    for (const u of ups) ws.send(syncUpdate(u));
     expect(await closed).toBe(4413);
     const held = app.rooms.get('room-flood');
     expect(held ? Y.encodeStateAsUpdate(held.doc).length : 0).toBeLessThan(450 * 1024);
