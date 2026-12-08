@@ -72,6 +72,15 @@
     </button>
     <input type="file" id="importFile" accept=".json,application/json" hidden />
   </div>
+
+  <span class="sep" aria-hidden="true"></span>
+
+  <div class="group" role="group" aria-label="View">
+    <button class="btn" id="fitBtn" type="button" aria-label="Zoom to fit" data-tip="Zoom to fit" data-key="⇧1">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5V5a1 1 0 0 1 1-1h2.5"/><path d="M12.5 4H15a1 1 0 0 1 1 1v2.5"/><path d="M16 12.5V15a1 1 0 0 1-1 1h-2.5"/><path d="M7.5 16H5a1 1 0 0 1-1-1v-2.5"/><rect x="7.5" y="7.5" width="5" height="5" rx="1"/></svg>
+    </button>
+    <button class="btn zoom" id="zoomBtn" type="button" aria-label="Zoom 100%. Reset to 100%" data-tip="Reset to 100%" data-key="⇧0">100%</button>
+  </div>
 </div>
 
 <div class="tip" id="tip" role="tooltip"></div>

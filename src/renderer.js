@@ -3,8 +3,7 @@
 // when the board changes in a way other than adding one stroke.
 
 import { viewTransform } from './coords.js';
-
-const GRID = { gap: 24, dot: '#E2E2E0', radius: 1 };
+import { GRID, gridLayout } from './grid.js';
 
 /** Draws one stroke, in board coordinates, with whatever transform g has. */
 export function drawStroke(g, s) {
@@ -38,10 +37,11 @@ export function drawStroke(g, s) {
 /**
  * @param {{gridCanvas:HTMLCanvasElement, canvas:HTMLCanvasElement,
  *   model:ReturnType<import('./model.js').createModel>,
- *   getView:() => import('./coords.js').View,
+ *   camera:ReturnType<import('./coords.js').createCamera>,
  *   getLive:() => (import('./model.js').Stroke|null)}} opts
  */
-export function createRenderer({ gridCanvas, canvas, model, getView, getLive }) {
+export function createRenderer({ gridCanvas, canvas, model, camera, getLive }) {
+  const getView = camera.get;
   const gctx = gridCanvas.getContext('2d');
   const ctx = canvas.getContext('2d');
   const committed = document.createElement('canvas');
@@ -50,6 +50,7 @@ export function createRenderer({ gridCanvas, canvas, model, getView, getLive }) 
   let cssW = 0, cssH = 0, dpr = 1;
   let needsRender = true;
   let committedDirty = true;
+  let gridDirty = true;
 
   const toBoard = (g) => g.setTransform(...viewTransform(getView(), dpr));
   const clearAll = (g) => {
@@ -65,19 +66,19 @@ export function createRenderer({ gridCanvas, canvas, model, getView, getLive }) 
       c.width = Math.round(cssW * dpr);
       c.height = Math.round(cssH * dpr);
     }
-    drawGrid();
-    committedDirty = needsRender = true;
+    gridDirty = committedDirty = needsRender = true;
   }
 
   function drawGrid() {
+    const { step, x0, y0 } = gridLayout(getView());
     gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     gctx.clearRect(0, 0, cssW, cssH);
     gctx.fillStyle = GRID.dot;
     // Snap dot centres to device pixels so they stay crisp at any DPR.
     const snap = (v) => Math.round(v * dpr) / dpr;
     gctx.beginPath();
-    for (let y = GRID.gap / 2; y < cssH; y += GRID.gap) {
-      for (let x = GRID.gap / 2; x < cssW; x += GRID.gap) {
+    for (let y = y0; y < cssH; y += step) {
+      for (let x = x0; x < cssW; x += step) {
         const sx = snap(x), sy = snap(y);
         gctx.moveTo(sx + GRID.radius, sy);
         gctx.arc(sx, sy, GRID.radius, 0, Math.PI * 2);
@@ -88,6 +89,10 @@ export function createRenderer({ gridCanvas, canvas, model, getView, getLive }) 
 
   function render() {
     if (needsRender) {
+      if (gridDirty) {
+        drawGrid();
+        gridDirty = false;
+      }
       if (committedDirty) {
         clearAll(cctx);
         toBoard(cctx);
@@ -115,6 +120,9 @@ export function createRenderer({ gridCanvas, canvas, model, getView, getLive }) 
     }
     needsRender = true;
   });
+
+  // Panning or zooming moves everything: redraw it all on the next frame.
+  camera.subscribe(() => { gridDirty = committedDirty = needsRender = true; });
 
   window.addEventListener('resize', resize);
   (function watchDpr() {
