@@ -87,6 +87,9 @@ export function createThrottle(fn, ms) {
   };
 }
 
+/** Avatars shown at most, counting the "+N" one. */
+export const MAX_AVATARS = 5;
+
 const LABELS = {
   connecting: 'Connecting…',
   live: 'Live',
@@ -126,7 +129,17 @@ export function createPresenceView({ awareness, camera, root, cursorLayer, onLiv
   function renderPeers() {
     peers = readPeers(awareness.getStates(), awareness.clientID);
 
-    avatars.replaceChildren(avatar(me.name + ' (you)', me.color, me.name), ...peers.map((p) => avatar(p.name, p.color, p.name)));
+    // Up to MAX_AVATARS circles; past that, the last one says how many more.
+    const shown = peers.length + 1 > MAX_AVATARS ? peers.slice(0, MAX_AVATARS - 2) : peers;
+    const rest = peers.slice(shown.length);
+    const chips = [avatar(me.name + ' (you)', me.color, me.name), ...shown.map((p) => avatar(p.name, p.color, p.name))];
+    if (rest.length) {
+      const more = el('span', 'avatar more');
+      more.textContent = '+' + rest.length;
+      more.title = rest.map((p) => p.name).join(', ');
+      chips.push(more);
+    }
+    avatars.replaceChildren(...chips);
     root.dataset.count = String(peers.length + 1);
 
     const seen = new Set();

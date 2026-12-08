@@ -19,16 +19,16 @@ describe('saveBoard and loadBoard', () => {
     const s = fakeStorage();
     expect(saveBoard(s, [stroke('a'), stroke('b')])).toBe(true);
     expect(JSON.parse(s.data.get(STORAGE_KEY))).toEqual({ version: STORAGE_VERSION, strokes: [stroke('a'), stroke('b')] });
-    expect(loadBoard(s)).toEqual({ status: 'ok', strokes: [stroke('a'), stroke('b')], skipped: 0 });
+    expect(loadBoard(s)).toEqual({ status: 'ok', strokes: [stroke('a'), stroke('b')], skipped: 0, title: '' });
   });
 
   it('reports an empty start when nothing was saved', () => {
-    expect(loadBoard(fakeStorage())).toEqual({ status: 'empty', strokes: [], skipped: 0 });
+    expect(loadBoard(fakeStorage())).toEqual({ status: 'empty', strokes: [], skipped: 0, title: '' });
   });
 
   it('starts empty and backs up the saved text when it is not valid JSON', () => {
     const s = fakeStorage({ [STORAGE_KEY]: '{oops' });
-    expect(loadBoard(s)).toEqual({ status: 'corrupt', strokes: [], skipped: 0 });
+    expect(loadBoard(s)).toEqual({ status: 'corrupt', strokes: [], skipped: 0, title: '' });
     expect(s.data.get(BACKUP_KEY)).toBe('{oops');
   });
 
@@ -43,12 +43,12 @@ describe('saveBoard and loadBoard', () => {
   it('loads the good strokes, skips bad ones, and keeps a backup of the original', () => {
     const saved = JSON.stringify({ version: 1, strokes: [stroke('a'), { ...stroke('b'), color: 'red' }] });
     const s = fakeStorage({ [STORAGE_KEY]: saved });
-    expect(loadBoard(s)).toEqual({ status: 'ok', strokes: [stroke('a')], skipped: 1 });
+    expect(loadBoard(s)).toEqual({ status: 'ok', strokes: [stroke('a')], skipped: 1, title: '' });
     expect(s.data.get(BACKUP_KEY)).toBe(saved);
   });
 
   it('copes with no storage at all', () => {
-    expect(loadBoard(null)).toEqual({ status: 'unavailable', strokes: [], skipped: 0 });
+    expect(loadBoard(null)).toEqual({ status: 'unavailable', strokes: [], skipped: 0, title: '' });
     expect(saveBoard(null, [])).toBe(false);
   });
 
@@ -108,5 +108,16 @@ describe('createAutosave', () => {
     model.addStroke(stroke('b'));
     vi.advanceTimersByTime(10);
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the board title', () => {
+  it('is saved with the board and loaded back', () => {
+    const s = new Map();
+    const storage = { getItem: (k) => s.get(k) ?? null, setItem: (k, v) => s.set(k, String(v)), removeItem: (k) => s.delete(k) };
+    saveBoard(storage, [], 'My board');
+    expect(loadBoard(storage)).toMatchObject({ status: 'ok', title: 'My board' });
+    storage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, strokes: [], title: 7 }));
+    expect(loadBoard(storage).title).toBe('');
   });
 });

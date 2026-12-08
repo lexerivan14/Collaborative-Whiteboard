@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createModel } from './model.js';
+import * as Y from 'yjs';
 
 const stroke = (id, extra = {}) => ({
   id,
@@ -298,5 +299,52 @@ describe('replaceStrokes', () => {
     const m = createModel({ strokes: [s('a')] });
     expect(m.replaceStrokes([s('zz')])).toBe(false);
     expect(m.canUndo()).toBe(false);
+  });
+});
+
+describe('model: several at once, order, title', () => {
+  it('adds several strokes as one undo step', () => {
+    const m = createModel();
+    m.addStrokes([stroke('a'), stroke('b')]);
+    expect(ids(m)).toEqual(['a', 'b']);
+    m.undo();
+    expect(ids(m)).toEqual([]);
+  });
+
+  it('brings elements to the front or back, keeping their own order, as one undo step', () => {
+    const m = createModel({ strokes: ['a', 'b', 'c', 'd'].map((id) => stroke(id)) });
+    expect(m.moveToEdge(['b', 'a'], true)).toBe(true);
+    expect(ids(m)).toEqual(['c', 'd', 'a', 'b']);
+    expect(m.moveToEdge(['a', 'b'], true)).toBe(false);      // already on top
+    expect(m.moveToEdge(['d'], false)).toBe(true);
+    expect(ids(m)).toEqual(['d', 'c', 'a', 'b']);
+    m.undo();
+    expect(ids(m)).toEqual(['c', 'd', 'a', 'b']);
+    expect(m.moveToEdge(['zz'], true)).toBe(false);
+  });
+
+  it('keeps a title that is shared, tidy and not part of undo', () => {
+    const doc = new Y.Doc();
+    const m = createModel({ doc, title: '  Sprint   plan ' });
+    expect(m.title()).toBe('Sprint plan');
+    const seen = vi.fn();
+    m.subscribe(seen);
+    expect(m.setTitle('Retro')).toBe(true);
+    expect(m.setTitle(' Retro ')).toBe(false);
+    expect(seen).toHaveBeenCalledWith({ type: 'title' });
+    expect(m.canUndo()).toBe(false);
+    expect(m.setTitle('x'.repeat(300))).toBe(true);
+    expect(m.title()).toHaveLength(100);
+    // Someone else's document with a title that is not a string.
+    doc.getMap('meta').set('title', 42);
+    expect(m.title()).toBe('');
+  });
+
+  it('sees a title set by someone else', () => {
+    const a = createModel();
+    const b = createModel();
+    a.doc.on('update', (u) => Y.applyUpdate(b.doc, u));
+    a.setTitle('Shared');
+    expect(b.title()).toBe('Shared');
   });
 });

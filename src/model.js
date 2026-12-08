@@ -9,10 +9,11 @@ import * as Y from 'yjs';
  * @typedef {{x:number, y:number}} Point             in board coordinates
  * @typedef {{id:string, points:Point[], color:string, width:number, tool:string, text?:string}} Stroke
  *   tool: pen | eraser | rect | ellipse | line | arrow | text | note (see validate.js)
- * @typedef {{type:'add', stroke:Stroke} | {type:'reset'} | {type:'history'}} Change
+ * @typedef {{type:'add', stroke:Stroke} | {type:'reset'} | {type:'history'} | {type:'title'}} Change
  *   add: one stroke was added at the top, so it can be drawn on its own
  *   reset: anything else changed the strokes; redraw them all
  *   history: only what undo or redo can do changed
+ *   title: the board's title changed
  */
 
 const copyStroke = (s) => ({ ...s, points: s.points.map((p) => ({ x: p.x, y: p.y })) });
@@ -26,17 +27,25 @@ function checkStroke(stroke) {
 
 /** The name of the shared list in the Yjs document. The server checks the same name. */
 export const STROKES = 'strokes';
+/** The shared map that holds the board's title (its only entry, 'title'). */
+export const META = 'meta';
+export const MAX_TITLE = 100;
+
+const cleanTitle = (t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE) : '');
 
 /**
- * @param {{strokes?: Stroke[], doc?: Y.Doc}} [opts]
+ * @param {{strokes?: Stroke[], title?: string, doc?: Y.Doc}} [opts]
  *   strokes: a starting board (such as a saved one), which undo never goes past.
+ *   title: its title.
  *   doc: the shared document; a private one is made if none is given.
  */
-export function createModel({ strokes = [], doc = new Y.Doc() } = {}) {
+export function createModel({ strokes = [], title = '', doc = new Y.Doc() } = {}) {
   strokes.forEach(checkStroke);
   const list = doc.getArray(STROKES);
+  const meta = doc.getMap(META);
   const mine = { local: true };            // marks this person's own changes
   if (strokes.length) doc.transact(() => list.push(strokes.map(copyStroke)), { initial: true });
+  if (cleanTitle(title)) doc.transact(() => meta.set('title', cleanTitle(title)), { initial: true });
 
   const history = new Y.UndoManager(list, { trackedOrigins: new Set([mine]), captureTimeout: 0 });
   const listeners = new Set();
@@ -56,6 +65,7 @@ export function createModel({ strokes = [], doc = new Y.Doc() } = {}) {
     if (ins && ins.length === 1 && before === list.length - 1) emit({ type: 'add', stroke: ins[0] });
     else emit({ type: 'reset' });
   });
+  meta.observe(() => emit({ type: 'title' }));
   for (const ev of ['stack-item-added', 'stack-item-popped', 'stack-cleared']) {
     history.on(ev, () => emit({ type: 'history' }));
   }
@@ -72,6 +82,47 @@ export function createModel({ strokes = [], doc = new Y.Doc() } = {}) {
     addStroke(stroke) {
       checkStroke(stroke);
       change(() => list.push([copyStroke(stroke)]));
+    },
+
+    /** Adds several strokes on top, as one undo step. @param {Stroke[]} strokes */
+    addStrokes(strokes) {
+      strokes.forEach(checkStroke);
+      if (!strokes.length) return;
+      change(() => list.push(strokes.map(copyStroke)));
+    },
+
+    /**
+     * Moves elements to the top (toEnd) or the bottom of the board, keeping
+     * their order among themselves, as one undo step.
+     * @param {string[]} ids @param {boolean} toEnd @returns {boolean} whether anything moved
+     */
+    moveToEdge(ids, toEnd) {
+      const wanted = new Set(ids);
+      const items = current();
+      const at = [];
+      items.forEach((s, i) => { if (wanted.has(s.id)) at.push(i); });
+      if (!at.length) return false;
+      // Already there?
+      const edge = toEnd ? items.length - at.length : 0;
+      if (at.every((i, k) => i === edge + k)) return false;
+      const moving = at.map((i) => copyStroke(items[i]));
+      change(() => {
+        for (let k = at.length - 1; k >= 0; k--) list.delete(at[k], 1);
+        if (toEnd) list.push(moving);
+        else list.insert(0, moving);
+      });
+      return true;
+    },
+
+    /** The board's title, '' when it has none. */
+    title: () => cleanTitle(meta.get('title')),
+
+    /** Renames the board. Not part of undo. @returns {boolean} whether it changed */
+    setTitle(text) {
+      const t = cleanTitle(text);
+      if (t === cleanTitle(meta.get('title'))) return false;
+      doc.transact(() => meta.set('title', t), { title: true });
+      return true;
     },
 
     /** @param {string[]} ids @returns {boolean} whether anything was removed */

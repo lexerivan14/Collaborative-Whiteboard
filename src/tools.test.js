@@ -192,3 +192,44 @@ describe('text and notes', () => {
     expect(tools.editAt(P(900, 900))).toBe(false);
   });
 });
+
+describe('resizing the selection', () => {
+  it('drags a corner handle to resize, as one undo step', () => {
+    const { model, tools, drag } = setup('select');
+    model.addStroke({ id: 'r', tool: 'rect', points: [P(0, 0), P(100, 50)], color: '#37352F', width: 2 });
+    tools.select(['r']);
+    // The handle sits 4px outside the box, which itself includes half the line width.
+    expect(tools.cursorAt(P(105, 55))).toBe('se');
+    expect(tools.cursorAt(P(50, 0))).toBe('move');
+    drag([P(105, 55), P(155, 80), P(205, 105)]);
+    const r = model.strokes()[0];
+    expect(Math.abs(r.points[0].x)).toBeLessThan(2);       // the box includes half the line width
+    expect(r.points[1].x).toBeGreaterThan(190);
+    expect(r.points[1].y).toBeGreaterThan(95);
+    expect(tools.selection()).toEqual(['r']);
+    model.undo();
+    expect(model.strokes()[0].points).toEqual([P(0, 0), P(100, 50)]);
+  });
+
+  it('shows the resized copy while dragging and hides the original', () => {
+    const { model, tools } = setup('select');
+    model.addStroke({ id: 'n', tool: 'note', points: [P(0, 0), P(200, 160)], color: '#37352F', width: 4, text: '' });
+    tools.select(['n']);
+    tools.down(P(-4, -4));
+    tools.move([P(-54, -44)]);
+    const o = tools.overlay();
+    expect(o.hide.has('n')).toBe(true);
+    expect(o.moved[0].points[0]).toEqual(P(-50, -40));
+    expect(tools.busy()).toBe(true);
+    tools.cancel();
+    expect(model.strokes()[0].points[0]).toEqual(P(0, 0));
+  });
+
+  it('has no handles with another tool', () => {
+    const { model, tools, settings } = setup('select');
+    model.addStroke({ id: 'r', tool: 'rect', points: [P(0, 0), P(100, 50)], color: '#37352F', width: 2 });
+    tools.select(['r']);
+    settings.set({ tool: 'pen' });
+    expect(tools.cursorAt(P(105, 55))).toBe(null);
+  });
+});
