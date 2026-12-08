@@ -3,11 +3,9 @@
 
 import { screenToBoard } from './coords.js';
 import { ERASER_SCALE, ERASER_COLOR } from './settings.js';
+import { newId } from './ids.js';
 
 const MIN_DIST = 0.75;   // CSS px on screen; drop points closer than this
-
-const newId = () => (crypto.randomUUID ? crypto.randomUUID()
-  : Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
 
 const round2 = (v) => Math.round(v * 100) / 100;
 

@@ -5,11 +5,17 @@
 /**
  * @typedef {{x:number, y:number}} Point             in board coordinates
  * @typedef {{id:string, points:Point[], color:string, width:number, tool:'pen'|'eraser'}} Stroke
- * @typedef {{type:'addStroke', stroke:Stroke} | {type:'removeStrokes', ids:string[]} | {type:'clear'}} Action
+ * @typedef {{type:'addStroke', stroke:Stroke} | {type:'removeStrokes', ids:string[]} | {type:'clear'}
+ *   | {type:'load', strokes:Stroke[]}} Action
  * @typedef {{type:'add', stroke:Stroke} | {type:'reset'}} Change
  */
 
 const copyStroke = (s) => ({ ...s, points: s.points.map((p) => ({ x: p.x, y: p.y })) });
+
+function checkStroke(stroke) {
+  if (!stroke || typeof stroke.id !== 'string' || !stroke.id) throw new Error('A stroke needs an id');
+  if (!Array.isArray(stroke.points) || !stroke.points.length) throw new Error('A stroke needs at least one point');
+}
 
 /** Applies one action to a list of strokes, returning the new list. */
 function apply(strokes, action) {
@@ -20,22 +26,30 @@ function apply(strokes, action) {
       return strokes.filter((s) => !gone.has(s.id));
     }
     case 'clear': return [];
+    case 'load': return action.strokes;
     default: throw new Error('Unknown action: ' + action.type);
   }
 }
 
-export function createModel() {
+/**
+ * @param {{strokes?: Stroke[]}} [start] strokes to start from, such as a saved
+ *   board. They are the base of the history: undo never goes past them.
+ */
+export function createModel({ strokes = [] } = {}) {
+  strokes.forEach(checkStroke);
+  /** @type {Stroke[]} */
+  const base = strokes.map(copyStroke);
   /** @type {Action[]} */
   const log = [];
   let head = 0;            // log[0..head) is applied; log[head..] can be redone
   /** @type {Stroke[]} */
-  let current = [];
+  let current = base;
   const listeners = new Set();
 
   /** @param {Change} change */
   const emit = (change) => { for (const fn of listeners) fn(change); };
 
-  const replay = () => { current = log.slice(0, head).reduce(apply, []); };
+  const replay = () => { current = log.slice(0, head).reduce(apply, base); };
 
   /** Records an action, dropping anything that was waiting to be redone. */
   function commit(action) {
@@ -55,9 +69,19 @@ export function createModel() {
 
     /** @param {Stroke} stroke */
     addStroke(stroke) {
-      if (!stroke || typeof stroke.id !== 'string' || !stroke.id) throw new Error('A stroke needs an id');
-      if (!Array.isArray(stroke.points) || !stroke.points.length) throw new Error('A stroke needs at least one point');
+      checkStroke(stroke);
       commit({ type: 'addStroke', stroke: copyStroke(stroke) });
+    },
+
+    /**
+     * Replaces the whole board, as one undo step (used by import).
+     * @param {Stroke[]} strokes @returns {boolean} whether anything changed
+     */
+    load(strokes) {
+      strokes.forEach(checkStroke);
+      if (!strokes.length && !current.length) return false;
+      commit({ type: 'load', strokes: strokes.map(copyStroke) });
+      return true;
     },
 
     /** @param {string[]} ids @returns {boolean} whether anything was removed */
