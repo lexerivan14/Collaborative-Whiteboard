@@ -8,15 +8,18 @@ export const COLORS = [
   { name: 'Sage', hex: '#0F7B6C' },
   { name: 'Dusty blue', hex: '#0B6E99' },
 ];
-export const WIDTHS = [2, 4, 8];   // thin, medium, bold, in board units
-export const ERASER_SCALE = 3;     // the eraser is 3x the chosen thickness
-export const ERASER_COLOR = '#000000';
+export const WIDTHS = [2, 4, 8];   // thin, medium, bold, in board units (text: font size)
+export const SHAPE_TOOLS = ['rect', 'ellipse', 'arrow', 'line'];
 
-/** @typedef {{tool:'pen'|'eraser', color:string, width:number}} Settings */
+/**
+ * @typedef {{tool:'select'|'pen'|'eraser'|'rect'|'ellipse'|'arrow'|'line'|'text'|'note',
+ *   shape:'rect'|'ellipse'|'arrow'|'line', color:string, width:number}} Settings
+ *   shape: the last shape used, which the Shapes button picks again.
+ */
 
 export function createSettings() {
   /** @type {Settings} */
-  const state = { tool: 'pen', color: COLORS[0].hex, width: 4 };
+  const state = { tool: 'pen', shape: 'rect', color: COLORS[0].hex, width: 4 };
   const listeners = new Set();
   return {
     /** @returns {Readonly<Settings>} */
@@ -24,6 +27,7 @@ export function createSettings() {
     /** @param {Partial<Settings>} patch */
     set(patch) {
       Object.assign(state, patch);
+      if (SHAPE_TOOLS.includes(state.tool)) state.shape = state.tool;
       for (const fn of listeners) fn(state);
     },
     subscribe(fn) {

@@ -15,30 +15,56 @@
 <canvas id="board" aria-label="Whiteboard. Draw with a mouse, finger or pen."></canvas>
 
 <div class="cursors" id="cursors" aria-hidden="true"></div>
+<div class="editor-layer" id="editorLayer"></div>
 
 <p class="hint" id="hint">Draw anywhere</p>
 
 <div class="topbar">
   <div class="people" id="people" hidden></div>
-  <button class="share" id="shareBtn" type="button" aria-label="Copy invite link">
+  <span class="view-badge" id="viewBadge" hidden>View only</span>
+  <button class="share" id="shareBtn" type="button" aria-label="Share this board" aria-haspopup="menu" aria-expanded="false">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-.9.9"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l.9-.9"/></svg>
     <span>Share</span>
   </button>
+  <div class="share-menu" id="shareMenu" role="menu" hidden>
+    <button type="button" role="menuitem" id="copyEditLink"><strong>Copy edit link</strong><span>Anyone with it can draw</span></button>
+    <button type="button" role="menuitem" id="copyViewLink"><strong>Copy view-only link</strong><span>Others can watch, not change</span></button>
+  </div>
 </div>
 
 <div class="toolbar" role="toolbar" aria-label="Drawing tools">
-  <div class="group" role="group" aria-label="Tool">
-    <button class="btn" id="penBtn" type="button" aria-pressed="true" aria-label="Pen" data-tip="Pen" data-key="P">
+  <div class="group edit-only" role="group" aria-label="Tool">
+    <button class="btn" data-tool="select" type="button" aria-pressed="false" aria-label="Select and move" data-tip="Select" data-key="V">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.5 15 9.2l-4.4 1.1-2.2 4.2Z"/></svg>
+    </button>
+    <button class="btn" data-tool="pen" id="penBtn" type="button" aria-pressed="true" aria-label="Pen" data-tip="Pen" data-key="P">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.6 3.4a1.9 1.9 0 0 1 2.7 2.7L7.1 15.3 3.5 16.5l1.2-3.6Z"/><path d="m12.2 4.8 2.9 2.9"/></svg>
     </button>
-    <button class="btn" id="eraserBtn" type="button" aria-pressed="false" aria-label="Eraser" data-tip="Eraser" data-key="E">
+    <button class="btn" data-tool="eraser" id="eraserBtn" type="button" aria-pressed="false" aria-label="Eraser: removes whole strokes and shapes" data-tip="Eraser" data-key="E">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.2 16.5 3.6 11.9a1.2 1.2 0 0 1 0-1.7l6.6-6.6a1.2 1.2 0 0 1 1.7 0l4.6 4.6a1.2 1.2 0 0 1 0 1.7l-6.8 6.6Z"/><path d="m6.6 8.2 6.2 6.2"/><path d="M8.2 16.5h8.3"/></svg>
+    </button>
+    <div class="shape-pick">
+      <button class="btn" data-tool="shape" id="shapeBtn" type="button" aria-pressed="false" aria-haspopup="menu" aria-expanded="false" aria-label="Shapes" data-tip="Shapes" data-key="R">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="5" width="13" height="10" rx="1.5"/></svg>
+      </button>
+      <div class="flyout" id="shapeMenu" role="menu" aria-label="Shapes" hidden>
+        <button class="btn" type="button" role="menuitemradio" data-shape="rect" aria-label="Rectangle" data-tip="Rectangle" data-key="R"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="5" width="13" height="10" rx="1.5"/></svg></button>
+        <button class="btn" type="button" role="menuitemradio" data-shape="ellipse" aria-label="Ellipse" data-tip="Ellipse" data-key="O"><svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="10" rx="6.5" ry="5"/></svg></button>
+        <button class="btn" type="button" role="menuitemradio" data-shape="arrow" aria-label="Arrow" data-tip="Arrow" data-key="A"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5"/><path d="M9 4.5h6.5V11"/></svg></button>
+        <button class="btn" type="button" role="menuitemradio" data-shape="line" aria-label="Line" data-tip="Line" data-key="L"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5"/></svg></button>
+      </div>
+    </div>
+    <button class="btn" data-tool="text" type="button" aria-pressed="false" aria-label="Text" data-tip="Text" data-key="T">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5.5V4h10v1.5"/><path d="M10 4v12"/><path d="M8 16h4"/></svg>
+    </button>
+    <button class="btn" data-tool="note" type="button" aria-pressed="false" aria-label="Sticky note" data-tip="Sticky note" data-key="N">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5h11v7l-4 4h-7Z"/><path d="M11.5 15.5v-4h4"/></svg>
     </button>
   </div>
 
-  <span class="sep" aria-hidden="true"></span>
+  <span class="sep edit-only" aria-hidden="true"></span>
 
-  <div class="group" role="group" aria-label="Thickness" id="widths">
+  <div class="group edit-only" role="group" aria-label="Thickness" id="widths">
     <button class="btn" type="button" data-width="2" aria-label="Thin, 2 pixels" data-tip="Thin" data-key="1">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" style="stroke-width:1.25"/></svg>
     </button>
@@ -50,13 +76,13 @@
     </button>
   </div>
 
-  <span class="sep before-colors" aria-hidden="true"></span>
+  <span class="sep before-colors edit-only" aria-hidden="true"></span>
 
-  <div class="group colors" role="group" aria-label="Color" id="colors"></div>
+  <div class="group colors edit-only" role="group" aria-label="Color" id="colors"></div>
 
-  <span class="sep after-colors" aria-hidden="true"></span>
+  <span class="sep after-colors edit-only" aria-hidden="true"></span>
 
-  <div class="group" role="group" aria-label="History">
+  <div class="group edit-only" role="group" aria-label="History">
     <button class="btn" id="undoBtn" type="button" aria-label="Undo" data-tip="Undo" data-key="⌘Z">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 4 8.5 7.5 12"/><path d="M4 8.5h7.5a4.5 4.5 0 0 1 0 9H9"/></svg>
     </button>
@@ -68,10 +94,10 @@
     </button>
   </div>
 
-  <span class="sep" aria-hidden="true"></span>
+  <span class="sep edit-only" aria-hidden="true"></span>
 
   <div class="group" role="group" aria-label="Files">
-    <button class="btn" id="importBtn" type="button" aria-label="Import JSON" data-tip="Import JSON">
+    <button class="btn edit-only" id="importBtn" type="button" aria-label="Import JSON" data-tip="Import JSON">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v9"/><path d="m6.5 9 3.5 3.5L13.5 9"/><path d="M4 12.5v2A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg>
     </button>
     <button class="btn" id="copyBtn" type="button" aria-label="Copy strokes as JSON" data-tip="Copy as JSON">
