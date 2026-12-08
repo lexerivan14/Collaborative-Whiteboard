@@ -2,17 +2,30 @@
   "name": "collaborative-whiteboard",
   "version": "0.1.0",
   "private": true,
-  "description": "A whiteboard you can draw on, built to become collaborative.",
+  "description": "A whiteboard you can draw on together, in real time.",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:server": "node server/index.js",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "node server/index.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "devDependencies": {
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "lib0": "^0.2.120",
+    "ws": "^8.23.1",
+    "y-indexeddb": "^9.0.12",
+    "y-protocols": "^1.0.7",
+    "y-websocket": "^3.1.0",
+    "yjs": "^13.6.33"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

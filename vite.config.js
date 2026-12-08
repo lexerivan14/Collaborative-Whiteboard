@@ -23,7 +23,15 @@ export default defineConfig({
     cssCodeSplit: false,      // keep CSS a separate file, applied before the script runs
     rolldownOptions: { output: { format: 'iife' } },
   },
+  // In development, `npm run dev:server` runs the sync server on port 1234;
+  // the dev page reaches it through this proxy, as it would in production.
+  server: {
+    proxy: {
+      '/yjs': { target: 'ws://localhost:1234', ws: true },
+      '/healthz': 'http://localhost:1234',
+    },
+  },
   test: {
-    include: ['src/**/*.test.js'],
+    include: ['src/**/*.test.js', 'server/**/*.test.js'],
   },
 });

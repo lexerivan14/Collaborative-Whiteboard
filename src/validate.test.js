@@ -99,3 +99,29 @@ describe('parseBoard', () => {
     expect(r.skipped).toBe(1);
   });
 });
+
+import { isValidStroke } from './validate.js';
+
+describe('isValidStroke (strict, for strokes from other people)', () => {
+  const s = (extra = {}) => ({ id: 'abc-123_X', points: [{ x: 1, y: 2 }], color: '#37352F', width: 4, tool: 'pen', ...extra });
+
+  it('accepts a stroke exactly as the app makes it', () => {
+    expect(isValidStroke(s())).toBe(true);
+    expect(isValidStroke(s({ tool: 'eraser', color: '#000000', width: 24 }))).toBe(true);
+  });
+
+  it('rejects anything the import check would skip', () => {
+    for (const bad of [s({ color: 'red' }), s({ width: 0 }), s({ tool: 'laser' }), s({ points: [] }), null, 'x', 42]) {
+      expect(isValidStroke(bad)).toBe(false);
+    }
+  });
+
+  it('rejects a missing or malformed id instead of replacing it', () => {
+    for (const id of [undefined, '', 'has space', 'x'.repeat(65), 7]) expect(isValidStroke(s({ id }))).toBe(false);
+  });
+
+  it('rejects extra fields on the stroke or its points', () => {
+    expect(isValidStroke(s({ note: 'hi' }))).toBe(false);
+    expect(isValidStroke(s({ points: [{ x: 1, y: 2, z: 3 }] }))).toBe(false);
+  });
+});
