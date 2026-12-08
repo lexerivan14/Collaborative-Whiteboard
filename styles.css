@@ -12,6 +12,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -50,27 +51,6 @@ html, body {
 }
 .hint.gone { opacity: 0; }
 
-
-.toolbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 20px;
-  margin: 0 auto;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px;
-  background: #FFFFFF;
-  border: 1px solid #E9E9E7;
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(15, 15, 15, 0.08);
-  user-select: none;
-}
 
 .group { display: flex; align-items: center; gap: 2px; }
 .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
@@ -177,11 +157,6 @@ html, body {
   white-space: nowrap;
 }
 
-@media (max-width: 520px) {
-  .toolbar { bottom: 12px; }
-  .colors { order: 5; width: 100%; justify-content: center; }
-  .sep { display: none; }   /* the toolbar wraps here, so dividers would dangle at line ends */
-}
 
 @media (prefers-reduced-motion: reduce) {
   .hint, .tip { transition: none; }
@@ -299,9 +274,9 @@ html, body {
 .shape-pick { position: relative; }
 .flyout {
   position: absolute;
-  bottom: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%);
+  top: 50%;
+  left: calc(100% + 12px);
+  transform: translateY(-50%);
   display: flex;
   gap: 2px;
   padding: 4px;
@@ -329,6 +304,7 @@ html, body {
 }
 .text-editor[data-kind="note"] {
   white-space: pre-wrap;
+  text-align: center;
   overflow-wrap: anywhere;
   outline-style: solid;
   box-shadow: 0 2px 8px rgba(15, 15, 15, .12);
@@ -378,13 +354,155 @@ body.view-only .edit-only { display: none; }
 .topbar { position: fixed; }
 .topbar, .cursors, .hint { user-select: none; -webkit-user-select: none; }
 
-/* Medium widths: the toolbar no longer fits on one line, so colors take a row of their own. */
-@media (max-width: 920px) {
-  .colors { order: 5; width: 100%; justify-content: center; }
-  .sep.before-colors, .sep.after-colors { display: none; }
-}
 
 /* Thickness button icons (classes, not inline styles, so a strict Content-Security-Policy allows them). */
 .btn svg .w-thin { stroke-width: 1.25; }
 .btn svg .w-medium { stroke-width: 2.5; }
 .btn svg .w-bold { stroke-width: 4.5; }
+
+/* ---------- Layout: title at top left, tools on the left, zoom at bottom right ---------- */
+
+.ui {
+  position: fixed;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(15, 15, 15, 0.08), 0 1px 2px rgba(15, 15, 15, 0.04);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.titlebar { top: 12px; left: 12px; gap: 4px; padding: 4px 4px 4px 8px; max-width: calc(100vw - 24px); }
+.mark { display: grid; place-items: center; width: 24px; height: 24px; color: var(--ink); }
+.mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.title-input {
+  min-width: 0;
+  max-width: 280px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 14px/1 Inter, system-ui, sans-serif;
+  text-overflow: ellipsis;
+}
+.title-input::placeholder { color: rgba(55, 53, 47, 0.45); }
+.title-input:hover:not([readonly]) { background: var(--hover); }
+.title-input:focus { outline: none; border-color: rgba(35, 131, 226, 0.6); background: #fff; }
+.title-input[readonly] { cursor: default; }
+
+.menu-wrap { position: relative; }
+.menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: -4px;
+  width: 220px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(15, 15, 15, .1), 0 1px 2px rgba(15, 15, 15, .06);
+}
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: 400 13px/1 Inter, system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.menu button svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); outline: none; }
+.menu button.danger.confirm { color: var(--danger); background: rgba(224, 62, 62, 0.1); }
+.menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+.rail {
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+.rail .group { flex-direction: column; }
+.rail .sep, .zoombar .sep { width: 20px; height: 1px; margin: 4px 0; }
+.zoombar .sep { width: 1px; height: 20px; margin: 0 4px; }
+
+.stylebar {
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+}
+.stylebar.no-width #widths, .stylebar.no-width .sep { display: none; }
+
+.zoombar { right: 12px; bottom: 12px; }
+.zoombar .btn.zoom { min-width: 52px; }
+
+.selbar { z-index: 5; }
+.btn svg .fill { fill: rgba(55, 53, 47, 0.12); }
+
+/* Short messages at the bottom of the screen */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  z-index: 10;
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font: 500 13px/1.4 Inter, system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Over a selected item or a resize handle */
+#board[data-hover="move"] { cursor: move; }
+#board[data-hover="nw"], #board[data-hover="se"] { cursor: nwse-resize; }
+#board[data-hover="ne"], #board[data-hover="sw"] { cursor: nesw-resize; }
+
+.avatar.more { background: #F1F1EF; color: var(--muted); }
+
+body.view-only .titlebar { padding-right: 4px; }
+
+/* Phones: tools along the bottom, the style bar above them, no zoom bar (pinch instead). */
+@media (max-width: 600px) {
+  .rail {
+    top: auto;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    flex-direction: row;
+    max-width: calc(100vw - 16px);
+  }
+  .rail .group { flex-direction: row; }
+  .rail .sep { width: 1px; height: 20px; margin: 0 2px; }
+  .flyout { top: auto; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); }
+  .stylebar { bottom: 62px; max-width: calc(100vw - 16px); }
+  .stylebar .swatch { width: 26px; }
+  .zoombar { display: none; }
+  .toast { bottom: 116px; }
+  .titlebar { top: 8px; left: 8px; max-width: calc(100vw - 140px); }
+  .title-input { max-width: 40vw; }
+  body.view-only .titlebar { max-width: calc(100vw - 200px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition: none; }
+}

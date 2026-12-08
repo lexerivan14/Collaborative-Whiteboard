@@ -6,21 +6,29 @@ A whiteboard you can draw on alone or together in real time.
 
 | Tool | Key | |
 |---|---|---|
-| Select | V | Click or drag a box to select; Shift adds. Drag to move, Delete removes, double-click edits text |
+| Select | V | Click or drag a box to select; Shift adds. Drag to move, drag a corner to resize (Shift keeps proportions), double-click edits text |
 | Pen | P | Freehand |
 | Eraser | E | Removes whole strokes, shapes, text and notes it touches |
 | Shapes | R O A L | Rectangle, ellipse, arrow, line |
 | Text | T | Click to type; Enter finishes, Shift+Enter for a new line |
-| Sticky note | N | Click to place, then type |
+| Sticky note | N | Click to place, then type; the text shrinks to fit |
 
-Undo Ctrl/⌘+Z, redo Ctrl/⌘+Shift+Z. Pan with scroll or Space+drag, zoom with
-Ctrl/⌘+scroll or pinch, Shift+1 fits the board. With items selected, a color
-or thickness button restyles them.
+Tools are on the left; the bar at the bottom sets the color and thickness to
+draw with. Selected items get a bar of their own: color, thickness, duplicate
+(Ctrl/⌘+D), bring to front (]), send to back ([) and delete.
+
+Copy, cut and paste (Ctrl/⌘+C, X, V) work between boards and browser tabs;
+pasting plain text makes a text box. Undo Ctrl/⌘+Z, redo Ctrl/⌘+Shift+Z. Pan
+with scroll or Space+drag; zoom with Ctrl/⌘+scroll, pinch, Ctrl/⌘ + and −, or
+the zoom bar at the bottom right; Shift+1 fits the board.
+
+Click the board's name at the top left to rename it. The menu beside it
+imports and exports (JSON, PNG) and clears the board.
 
 **Share** puts the board in a room and gives two links: an edit link (anyone
 with it can draw) and a view-only link (others can watch, not change). Undo
-only takes back your own changes. Drawings made offline sync when you
-reconnect.
+only takes back your own changes. Everyone sees the board's name. Drawings
+made offline sync when you reconnect.
 
 ## Run it
 
@@ -44,7 +52,8 @@ saving in the browser; the Share button is hidden.
   (`renderer.js`); `tools.js` holds what each tool does.
 - `server/` is a small Node server: y-websocket rooms, saved to files, and the
   built app. Every change from a client is checked (`check-update.js`) with the
-  same rules as imported files (`src/validate.js`), and presence can only be set
+  same rules as imported files (`src/validate.js`); the only other thing a
+  client may set is the board's name (a short string). Presence can only be set
   by the person it belongs to (`presence-guard.js`).
 
 ## Security notes

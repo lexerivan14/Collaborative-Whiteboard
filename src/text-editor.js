@@ -5,7 +5,7 @@
 
 import { boardToScreen } from './coords.js';
 import { fontSize, normalizeBox, TEXT, NOTE } from './geometry.js';
-import { noteFill } from './renderer.js';
+import { noteFill, fitNoteText } from './renderer.js';
 import { LIMITS } from './validate.js';
 
 /**
@@ -23,6 +23,9 @@ export function createTextEditor({ layer, camera, onOpen, onDone }) {
   box.hidden = true;
   layer.appendChild(box);
 
+  // Measures note text the same way the canvas draws it.
+  const measure = document.createElement('canvas').getContext('2d');
+
   function place() {
     if (!session) return;
     const view = camera.get();
@@ -30,11 +33,14 @@ export function createTextEditor({ layer, camera, onOpen, onDone }) {
     if (session.kind === 'note') {
       const b = normalizeBox(el.points[0], el.points[1]);
       const p = boardToScreen(view, { x: b.minX, y: b.minY });
+      const w = b.maxX - b.minX, h = b.maxY - b.minY;
+      const fit = fitNoteText(measure, box.value, w, h);
+      const top = Math.max(NOTE.padding, (h - fit.lines.length * fit.lineHeight) / 2);
       Object.assign(box.style, {
         left: p.x + 'px', top: p.y + 'px',
-        width: (b.maxX - b.minX) * view.scale + 'px', height: (b.maxY - b.minY) * view.scale + 'px',
-        padding: NOTE.padding * view.scale + 'px',
-        fontSize: NOTE.fontSize * view.scale + 'px', fontWeight: '400',
+        width: w * view.scale + 'px', height: h * view.scale + 'px',
+        padding: `${top * view.scale}px ${NOTE.padding * view.scale}px 0`,
+        fontSize: fit.size * view.scale + 'px', fontWeight: '400',
         background: noteFill(el.color), color: '#37352F',
         borderRadius: NOTE.radius * view.scale + 'px',
       });

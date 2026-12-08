@@ -4,6 +4,7 @@
 // empty instead.
 
 import { parseBoard } from './validate.js';
+import { MAX_TITLE } from './model.js';
 
 export const STORAGE_KEY = 'whiteboard';
 export const BACKUP_KEY = 'whiteboard:backup';
@@ -27,10 +28,12 @@ export function getLocalStorage() {
 }
 
 /** @returns {boolean} whether the board was saved */
-export function saveBoard(storage, strokes) {
+export function saveBoard(storage, strokes, title = '') {
   if (!storage) return false;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, strokes }));
+    const data = { version: STORAGE_VERSION, strokes };
+    if (title) data.title = title;
+    storage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch {
     return false;   // blocked, or full
@@ -38,10 +41,10 @@ export function saveBoard(storage, strokes) {
 }
 
 /**
- * @returns {{status:'ok'|'empty'|'corrupt'|'unavailable', strokes:import('./model.js').Stroke[], skipped:number}}
+ * @returns {{status:'ok'|'empty'|'corrupt'|'unavailable', strokes:import('./model.js').Stroke[], skipped:number, title:string}}
  */
 export function loadBoard(storage) {
-  const result = (status, strokes = [], skipped = 0) => ({ status, strokes, skipped });
+  const result = (status, strokes = [], skipped = 0, title = '') => ({ status, strokes, skipped, title });
   if (!storage) return result('unavailable');
 
   let raw;
@@ -62,7 +65,8 @@ export function loadBoard(storage) {
   const parsed = parseBoard(data);
   if (parsed.error) { backup(); return result('corrupt'); }
   if (parsed.skipped) backup();
-  return result('ok', parsed.strokes, parsed.skipped);
+  const title = typeof data.title === 'string' ? data.title.slice(0, MAX_TITLE) : '';
+  return result('ok', parsed.strokes, parsed.skipped, title);
 }
 
 /**
@@ -78,7 +82,7 @@ export function createAutosave({ model, storage, delay = 300, onError = () => {}
     clearTimeout(timer);
     timer = null;
     if (!storage) return;
-    if (!saveBoard(storage, model.strokes()) && !reported) {
+    if (!saveBoard(storage, model.strokes(), model.title()) && !reported) {
       reported = true;
       onError();
     }

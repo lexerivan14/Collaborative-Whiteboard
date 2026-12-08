@@ -19,21 +19,72 @@ const opts = { count: 0, maxStrokes: 100 };
 describe('checkUpdate', () => {
   it('accepts strokes added to the shared list, first and later ones', () => {
     const doc = new Y.Doc();
+    const server = new Y.Doc();
     const [first] = updatesFrom((d) => d.getArray('strokes').push([stroke('a')]), doc);
+    expect(checkUpdate(first, { ...opts, doc: server })).toEqual({ ok: true, added: 1 });
+    Y.applyUpdate(server, first);
     const [second] = updatesFrom((d) => d.getArray('strokes').push([stroke('b'), stroke('c')]), doc);
-    expect(checkUpdate(first, opts)).toEqual({ ok: true, added: 1 });
-    expect(checkUpdate(second, opts)).toEqual({ ok: true, added: 2 });
+    expect(checkUpdate(second, { ...opts, doc: server })).toEqual({ ok: true, added: 2 });
+  });
+
+  it('refuses items placed next to something the server does not have', () => {
+    const doc = new Y.Doc();
+    doc.getArray('strokes').push([stroke('a')]);
+    const [second] = updatesFrom((d) => d.getArray('strokes').push([stroke('b')]), doc);
+    expect(checkUpdate(second, { ...opts, doc: new Y.Doc() }).ok).toBe(false);
   });
 
   it('accepts deletions and undo of deletions', () => {
     const doc = new Y.Doc();
     const arr = doc.getArray('strokes');
     arr.push([stroke('a'), stroke('b')]);
+    const server = new Y.Doc();
+    Y.applyUpdate(server, Y.encodeStateAsUpdate(doc));
     const um = new Y.UndoManager(arr);
     const [del] = updatesFrom(() => arr.delete(0, 2), doc);
-    expect(checkUpdate(del, opts).ok).toBe(true);
+    expect(checkUpdate(del, { ...opts, doc: server }).ok).toBe(true);
+    Y.applyUpdate(server, del);
     const [undo] = updatesFrom(() => um.undo(), doc);
-    expect(checkUpdate(undo, opts).ok).toBe(true);
+    expect(checkUpdate(undo, { ...opts, doc: server }).ok).toBe(true);
+  });
+
+  it('accepts setting and changing the title, and does not count it as strokes', () => {
+    const doc = new Y.Doc();
+    const server = new Y.Doc();
+    for (const t of ['Plan', 'Plan v2', '']) {
+      const [u] = updatesFrom((d) => d.getMap('meta').set('title', t), doc);
+      expect(checkUpdate(u, { ...opts, doc: server })).toEqual({ ok: true, added: 0 });
+      Y.applyUpdate(server, u);
+    }
+    expect(server.getMap('meta').get('title')).toBe('');
+    expect(checkUpdate(Y.encodeStateAsUpdate(doc), opts)).toEqual({ ok: true, added: 0 });
+  });
+
+  it('refuses a bad title or other entries in the meta map', () => {
+    const cases = [
+      (d) => d.getMap('meta').set('title', 'x'.repeat(101)),
+      (d) => d.getMap('meta').set('title', 7),
+      (d) => d.getMap('meta').set('title', { a: 1 }),
+      (d) => d.getMap('meta').set('title', new Y.Text('hi')),
+      (d) => d.getMap('meta').set('owner', 'me'),
+    ];
+    for (const fn of cases) {
+      for (const u of updatesFrom(fn)) expect(checkUpdate(u, opts).ok).toBe(false);
+    }
+  });
+
+  it('follows origins: no title text in the stroke list, no strokes as the title', () => {
+    const doc = new Y.Doc();
+    doc.getArray('strokes').push([stroke('a')]);
+    doc.getMap('meta').set('title', 'ok');
+    const server = new Y.Doc();
+    Y.applyUpdate(server, Y.encodeStateAsUpdate(doc));
+    const [intoList] = updatesFrom((d) => d.getArray('strokes').push(['just text']), doc);
+    expect(checkUpdate(intoList, { ...opts, doc: server }).ok).toBe(false);
+    const [asTitle] = updatesFrom((d) => d.getMap('meta').set('title', stroke('b')), doc);
+    expect(checkUpdate(asTitle, { ...opts, doc: server })).toMatchObject({ ok: false, reason: 'invalid-title' });
+    const [longTitle] = updatesFrom((d) => d.getMap('meta').set('title', 'y'.repeat(200)), doc);
+    expect(checkUpdate(longTitle, { ...opts, doc: server }).ok).toBe(false);
   });
 
   it('accepts a whole document state, as sent on first connect', () => {

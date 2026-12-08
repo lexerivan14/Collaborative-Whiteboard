@@ -8,7 +8,7 @@ export const TEXT = { lineHeight: 1.3, charWidth: 0.56, font: '"Inter", system-u
 export const fontSize = (width) => 12 + width * 3;
 
 /** Sticky notes. */
-export const NOTE = { width: 200, height: 160, padding: 14, fontSize: 18, radius: 6 };
+export const NOTE = { width: 200, height: 160, padding: 14, minFont: 8, maxFont: 48, radius: 6 };
 
 /** @typedef {{minX:number, minY:number, maxX:number, maxY:number}} Box */
 
@@ -120,4 +120,71 @@ const clampCoord = (v) => Math.max(-LIMITS.maxCoord, Math.min(LIMITS.maxCoord, M
 /** A copy of el moved by (dx, dy). */
 export function moveElement(el, dx, dy) {
   return { ...el, points: el.points.map((p) => ({ x: clampCoord(p.x + dx), y: clampCoord(p.y + dy) })) };
+}
+
+/** The box around several elements (old pixel-eraser strokes left out), or null. */
+export const groupBounds = (elements) => strokeBounds(elements);
+
+/**
+ * Resize handles on the selection box, in screen pixels: the box is drawn
+ * pad px outside the elements, with a square of size px at each corner, which
+ * a press within reach px picks up.
+ */
+export const HANDLE = { pad: 4, size: 8, reach: 9 };
+export const CORNERS = ['nw', 'ne', 'se', 'sw'];
+
+/** Where each corner handle sits, in board units, for a box at a zoom scale. */
+export function handlePoints(box, scale) {
+  const pad = HANDLE.pad / scale;
+  const x0 = box.minX - pad, y0 = box.minY - pad, x1 = box.maxX + pad, y1 = box.maxY + pad;
+  return { nw: { x: x0, y: y0 }, ne: { x: x1, y: y0 }, se: { x: x1, y: y1 }, sw: { x: x0, y: y1 } };
+}
+
+/** The corner whose handle is at p (board units), or null. */
+export function handleAt(box, p, scale) {
+  const pts = handlePoints(box, scale);
+  const reach = HANDLE.reach / scale;
+  for (const c of CORNERS) {
+    if (Math.abs(p.x - pts[c].x) <= reach && Math.abs(p.y - pts[c].y) <= reach) return c;
+  }
+  return null;
+}
+
+/**
+ * The box after dragging one corner by (dx, dy), the opposite corner staying
+ * put. It never turns inside out and stays at least min across; with keepRatio
+ * it keeps its proportions.
+ * @param {Box} box @param {'nw'|'ne'|'se'|'sw'} corner
+ */
+export function resizeBox(box, corner, dx, dy, { min = 1, keepRatio = false } = {}) {
+  const w = box.maxX - box.minX, h = box.maxY - box.minY;
+  const west = corner.includes('w'), north = corner.includes('n');
+  let nw = Math.max(min, w + (west ? -dx : dx));
+  let nh = Math.max(min, h + (north ? -dy : dy));
+  if (keepRatio && w > 0 && h > 0) {
+    const s = Math.max(nw / w, nh / h);
+    nw = Math.max(min, w * s);
+    nh = Math.max(min, h * s);
+  }
+  const minX = west ? box.maxX - nw : box.minX;
+  const minY = north ? box.maxY - nh : box.minY;
+  return { minX, minY, maxX: minX + nw, maxY: minY + nh };
+}
+
+/**
+ * A copy of el stretched from one box to another. Text keeps its shape and
+ * changes font size instead; line thickness stays the same.
+ */
+export function scaleElement(el, from, to) {
+  const fw = from.maxX - from.minX, fh = from.maxY - from.minY;
+  const sx = fw > 0 ? (to.maxX - to.minX) / fw : 1;
+  const sy = fh > 0 ? (to.maxY - to.minY) / fh : 1;
+  const map = (p) => ({ x: clampCoord(to.minX + (p.x - from.minX) * sx), y: clampCoord(to.minY + (p.y - from.minY) * sy) });
+  const out = { ...el, points: el.points.map(map) };
+  if (el.tool === 'text') {
+    const s = fw > 0 && fh > 0 ? Math.min(sx, sy) : fh > 0 ? sy : sx;
+    const size = fontSize(el.width) * s;
+    out.width = Math.max(LIMITS.minWidth, Math.min(LIMITS.maxWidth, Math.round(((size - 12) / 3) * 100) / 100));
+  }
+  return out;
 }
