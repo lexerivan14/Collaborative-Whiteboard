@@ -3,12 +3,17 @@
 
 import { COLORS } from './settings.js';
 
+const IS_MAC = /Mac|iP/.test(navigator.platform);
+/** Shortcut labels are written Mac-style in the HTML (⌘, ⇧); show Ctrl elsewhere. */
+const keyLabel = (k) => (IS_MAC ? k : k.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+'));
+
 /**
  * @param {{model:ReturnType<import('./model.js').createModel>,
  *   settings:ReturnType<import('./settings.js').createSettings>,
- *   undo:() => void}} opts
+ *   undo:() => void, redo:() => void,
+ *   onImport:(file: File) => void, onExportPng:() => void}} opts
  */
-export function createToolbar({ model, settings, undo }) {
+export function createToolbar({ model, settings, undo, redo, onImport, onExportPng }) {
   const toolbar = document.querySelector('.toolbar');
   const canvas = document.getElementById('board');
   const penBtn = document.getElementById('penBtn');
@@ -19,6 +24,11 @@ export function createToolbar({ model, settings, undo }) {
   const statusEl = document.getElementById('status');
   const clearBtn = document.getElementById('clearBtn');
   const copyBtn = document.getElementById('copyBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const redoBtn = document.getElementById('redoBtn');
+  const importBtn = document.getElementById('importBtn');
+  const importFile = document.getElementById('importFile');
+  const pngBtn = document.getElementById('pngBtn');
   const tip = document.getElementById('tip');
 
   // ---------- Tools, thickness, colours ----------
@@ -54,10 +64,24 @@ export function createToolbar({ model, settings, undo }) {
     const n = model.strokes().length;
     hint.classList.toggle('gone', n > 0);
     statusEl.textContent = n + (n === 1 ? ' stroke' : ' strokes');
+    // aria-disabled (not disabled) keeps the buttons focusable and their tooltips working.
+    undoBtn.setAttribute('aria-disabled', String(!model.canUndo()));
+    redoBtn.setAttribute('aria-disabled', String(!model.canRedo()));
   }
   model.subscribe(changed);
 
-  document.getElementById('undoBtn').addEventListener('click', undo);
+  undoBtn.addEventListener('click', undo);
+  redoBtn.addEventListener('click', redo);
+
+  // ---------- Import and export ----------
+
+  importBtn.addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', () => {
+    const file = importFile.files && importFile.files[0];
+    importFile.value = '';          // so picking the same file again still fires
+    if (file) onImport(file);
+  });
+  pngBtn.addEventListener('click', onExportPng);
 
   // ---------- Clear (click twice to confirm) ----------
 
@@ -81,7 +105,7 @@ export function createToolbar({ model, settings, undo }) {
     }
     disarmClear();
     model.clear();
-    showTip(clearBtn, 'Board cleared');
+    showTip(clearBtn, 'Board cleared. ' + keyLabel('⌘Z') + ' to undo', 2400);
   });
 
   // ---------- Copy as JSON ----------
@@ -104,12 +128,15 @@ export function createToolbar({ model, settings, undo }) {
   // ---------- Tooltips ----------
 
   let tipTimer = null;
-  function showTip(el, text) {
+  let messageUntil = 0;      // a message stays up for its full time
+  const showingMessage = () => Date.now() < messageUntil;
+  /** Shows el's tooltip, or a short message above el when text is given. */
+  function showTip(el, text, ms = 1400) {
     clearTimeout(tipTimer);
     tip.textContent = text || el.dataset.tip;
     if (!text && el.dataset.key) {
       const k = document.createElement('kbd');
-      k.textContent = /Mac|iP/.test(navigator.platform) ? el.dataset.key : el.dataset.key.replace('⌘', 'Ctrl+');
+      k.textContent = keyLabel(el.dataset.key);
       tip.appendChild(k);
     }
     const r = el.getBoundingClientRect();
@@ -118,30 +145,38 @@ export function createToolbar({ model, settings, undo }) {
     tip.style.left = left + 'px';
     tip.style.top = (r.top - t.height - 8) + 'px';
     tip.classList.add('show');
-    if (text) tipTimer = setTimeout(hideTip, 1400);
+    messageUntil = text ? Date.now() + ms : 0;
+    if (text) {
+      clearTimeout(hoverTimer);      // a pending hover tooltip must not replace the message
+      tipTimer = setTimeout(hideTip, ms);
+      statusEl.textContent = text;   // also announce it to screen readers
+    }
   }
+
+  /** A message above the toolbar, e.g. after an import. */
+  const notify = (text, ms = 3200) => showTip(toolbar, text, ms);
   function hideTip() { clearTimeout(tipTimer); tip.classList.remove('show'); }
 
   let hoverTimer = null;
   toolbar.addEventListener('pointerover', (e) => {
     const el = e.target.closest('[data-tip]');
-    if (!el || e.pointerType === 'touch') return;
+    if (!el || e.pointerType === 'touch' || showingMessage()) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => showTip(el), tip.classList.contains('show') ? 0 : 350);
   });
   toolbar.addEventListener('pointerout', (e) => {
     if (e.relatedTarget && e.target.closest('[data-tip]') === e.relatedTarget.closest?.('[data-tip]')) return;
     clearTimeout(hoverTimer);
-    if (!clearTimer) hideTip();
+    if (!clearTimer && !showingMessage()) hideTip();
   });
   toolbar.addEventListener('focusin', (e) => {
     const el = e.target.closest('[data-tip]');
     if (el && el.matches(':focus-visible')) showTip(el);
   });
-  toolbar.addEventListener('focusout', hideTip);
+  toolbar.addEventListener('focusout', () => { if (!showingMessage()) hideTip(); });
 
   sync(settings.get());
   changed();
 
-  return { hideTip };
+  return { hideTip, notify, keyLabel };
 }

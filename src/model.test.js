@@ -164,6 +164,59 @@ describe('model', () => {
     });
   });
 
+  describe('starting board', () => {
+    it('can start from saved strokes, which are not an undo step', () => {
+      const m = createModel({ strokes: [stroke('a'), stroke('b')] });
+      expect(ids(m)).toEqual(['a', 'b']);
+      expect(m.canUndo()).toBe(false);
+      m.addStroke(stroke('c'));
+      m.undo();
+      expect(ids(m)).toEqual(['a', 'b']);
+      expect(m.undo()).toBe(false);
+    });
+
+    it('does not share the saved array', () => {
+      const saved = [stroke('a')];
+      const m = createModel({ strokes: saved });
+      saved.push(stroke('b'));
+      saved[0].points[0].x = 99;
+      expect(m.strokes()).toEqual([stroke('a')]);
+    });
+  });
+
+  describe('load', () => {
+    it('replaces the whole board in one undoable step', () => {
+      const m = createModel();
+      m.addStroke(stroke('a'));
+      expect(m.load([stroke('x'), stroke('y')])).toBe(true);
+      expect(ids(m)).toEqual(['x', 'y']);
+      m.undo();
+      expect(ids(m)).toEqual(['a']);
+      m.redo();
+      expect(ids(m)).toEqual(['x', 'y']);
+    });
+
+    it('does nothing when both the board and the input are empty', () => {
+      const m = createModel();
+      expect(m.load([])).toBe(false);
+      expect(m.canUndo()).toBe(false);
+    });
+
+    it('rejects strokes without an id or points', () => {
+      const m = createModel();
+      expect(() => m.load([{ ...stroke('a'), points: [] }])).toThrow();
+      expect(m.strokes()).toEqual([]);
+    });
+
+    it('keeps its own copy of the loaded strokes', () => {
+      const m = createModel();
+      const input = [stroke('a')];
+      m.load(input);
+      input[0].points[0].x = 99;
+      expect(m.strokes()[0]).toEqual(stroke('a'));
+    });
+  });
+
   describe('actions', () => {
     it('records every change as an action, in order', () => {
       const m = createModel();
