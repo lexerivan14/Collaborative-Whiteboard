@@ -1,7 +1,7 @@
 // Checks board data that comes from outside: imported files and the saved
 // board. Only well-formed strokes get through, rebuilt field by field, so
-// nothing unexpected reaches the board. Phase 3 will check strokes from other
-// people the same way.
+// nothing unexpected reaches the board. Strokes from other people (on the sync
+// server) go through the same checks, more strictly: see isValidStroke.
 
 import { newId } from './ids.js';
 
@@ -33,6 +33,20 @@ function cleanStroke(raw) {
     clean.push({ x: p.x, y: p.y });
   }
   return { id: raw.id, points: clean, color, width, tool };
+}
+
+const STROKE_KEYS = new Set(['id', 'points', 'color', 'width', 'tool']);
+
+/**
+ * Strict check for a stroke from someone else: it must be exactly what the app
+ * makes, with a valid id and no extra fields, or it is refused whole.
+ */
+export function isValidStroke(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  if (typeof raw.id !== 'string' || !ID.test(raw.id)) return false;
+  if (Object.keys(raw).some((k) => !STROKE_KEYS.has(k))) return false;
+  if (!cleanStroke(raw)) return false;
+  return raw.points.every((p) => Object.keys(p).length === 2);
 }
 
 /**
