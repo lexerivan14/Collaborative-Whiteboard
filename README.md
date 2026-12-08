@@ -44,5 +44,17 @@ saving in the browser; the Share button is hidden.
   (`renderer.js`); `tools.js` holds what each tool does.
 - `server/` is a small Node server: y-websocket rooms, saved to files, and the
   built app. Every change from a client is checked (`check-update.js`) with the
-  same rules as imported files (`src/validate.js`); messages are size-capped and
-  rate-limited.
+  same rules as imported files (`src/validate.js`), and presence can only be set
+  by the person it belongs to (`presence-guard.js`).
+
+## Security notes
+
+- A board's link is its key: anyone with an edit link can draw, anyone with a
+  view-only link can watch. Over plain `http://` the link can be read by others
+  on the same network, so put the server behind HTTPS (and set `TRUST_PROXY=1`)
+  before using it over the internet.
+- Limits (in `server/sync-server.js`, `DEFAULT_LIMITS`): 2 MB per message,
+  2 MB/s and 60 messages/s per connection, 20 connections and 30 new boards an
+  hour per address, 16 MB and 20,000 items per board, 10,000 boards per server.
+- Pages are served with a strict Content-Security-Policy, `X-Frame-Options:
+  DENY` and `Referrer-Policy: no-referrer`.
