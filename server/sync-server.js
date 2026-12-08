@@ -309,6 +309,9 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
     room.conns.set(conn, new Set());
     conn.isAlive = true;
     conn.on('pong', () => { conn.isAlive = true; });
+    // A bad frame (too large, malformed) makes ws close the connection and
+    // emit 'error'. Without a listener that error would stop the whole server.
+    conn.on('error', (err) => { log.log(`connection error: ${err.code || err.message}`); conn.terminate(); });
 
     const messages = bucket(L.msgsPerSecond, L.msgBurst);
     const bytes = bucket(L.bytesPerSecond, L.byteBurst);
