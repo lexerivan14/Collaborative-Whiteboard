@@ -9,13 +9,13 @@ import { connectionState } from './presence.js';
 /**
  * @param {{doc:import('yjs').Doc, roomId:string, serverUrl:string,
  *   onState:(s:ReturnType<typeof connectionState>) => void,
- *   onRefused:(reason:string) => void}} opts
+ *   onRefused:(reason:string) => void, cacheName?:string}} opts
  */
-export function joinRoom({ doc, roomId, serverUrl, onState, onRefused }) {
+export function joinRoom({ doc, roomId, serverUrl, onState, onRefused, cacheName = 'whiteboard:' + roomId }) {
   let cache = null;
   try {
     if (globalThis.indexedDB) {
-      cache = new IndexeddbPersistence('whiteboard:' + roomId, doc);
+      cache = new IndexeddbPersistence(cacheName, doc);
       cache.whenSynced.catch(() => {});   // blocked storage: carry on without the cache
     }
   } catch {
