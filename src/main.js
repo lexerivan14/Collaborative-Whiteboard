@@ -10,6 +10,9 @@ import { createInput } from './input.js';
 import { createToolbar } from './toolbar.js';
 import { createShortcuts } from './shortcuts.js';
 import { createTextEditor } from './text-editor.js';
+import { createSelectionBar } from './selection-bar.js';
+import { createClipboard } from './clipboard.js';
+import { createTitle } from './title.js';
 import { getLocalStorage, loadBoard, createAutosave } from './storage.js';
 import { joinRoom } from './collab.js';
 import { createPresenceView } from './presence.js';
@@ -28,8 +31,8 @@ let roomId = readRoom(location.href);
 const viewId = roomId ? null : readView(location.href);
 const viewOnly = viewId !== null;
 const storage = getLocalStorage();
-const saved = roomId || viewOnly ? { status: 'room', strokes: [], skipped: 0 } : loadBoard(storage);
-const model = createModel({ strokes: saved.strokes });
+const saved = roomId || viewOnly ? { status: 'room', strokes: [], skipped: 0, title: '' } : loadBoard(storage);
+const model = createModel({ strokes: saved.strokes, title: saved.title });
 const settings = createSettings();
 const camera = createCamera();
 
@@ -39,6 +42,7 @@ let renderer = null;
 let toolbar = null;
 let room = null;          // { connection, presence } once in a room
 let editingId = null;     // the text or note being typed in, hidden from the canvas
+let selectionBar = null;
 
 const tools = createTools({
   model,
@@ -47,6 +51,7 @@ const tools = createTools({
   onChange: () => {
     renderer?.requestRender();
     room?.presence.setLive(tools.current());
+    selectionBar?.update();
   },
   onEditText: (el, at) => editor.open(el, at, { color: settings.get().color, width: settings.get().width }),
 });
@@ -54,7 +59,7 @@ const tools = createTools({
 const editor = createTextEditor({
   layer: document.getElementById('editorLayer'),
   camera,
-  onOpen: (id) => { editingId = id; renderer?.invalidate(); },
+  onOpen: (id) => { editingId = id; renderer?.invalidate(); selectionBar?.update(); },
   onDone: ({ el, at, text, style }) => {
     if (!el) {
       if (text.trim()) model.addStroke({ id: newId(), tool: 'text', points: [at], text, color: style.color, width: style.width });
@@ -73,7 +78,7 @@ const input = createInput({
   camera,
   tools,
   enabled: () => !viewOnly,
-  onStart: () => { toolbar.hideTip(); toolbar.closeShapes(); editor.finish(); },
+  onStart: () => { toolbar.hideTip(); toolbar.closeShapes(); toolbar.closeMenu(); editor.finish(); },
 });
 
 renderer = createRenderer({
@@ -96,15 +101,18 @@ document.fonts?.ready.then(() => renderer.invalidate());
 
 // ---------- View ----------
 
-// Room left free around the ink when fitting: the toolbar sits at the bottom.
+// Room left free around the ink when fitting, clear of the bars at the edges.
 function fitInsets() {
-  const bar = document.querySelector('.toolbar').getBoundingClientRect();
-  return { top: 60, right: 40, left: 40, bottom: Math.max(40, window.innerHeight - bar.top + 24) };
+  const rail = document.querySelector('.rail').getBoundingClientRect();
+  const side = rail.width && rail.height > rail.width;    // the rail stands on the left (wide screens)
+  const bottom = side || !rail.height ? 72 : Math.max(72, window.innerHeight - rail.top + 24);
+  return { top: 72, right: 40, left: side ? rail.right + 24 : 40, bottom };
 }
 const fit = () => camera.set(fitView(strokeBounds(model.strokes()),
   { width: window.innerWidth, height: window.innerHeight }, fitInsets()));
-const resetZoom = () => camera.set(zoomAt(camera.get(),
-  { x: window.innerWidth / 2, y: window.innerHeight / 2 }, 1 / camera.get().scale));
+const center = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+const zoomBy = (factor) => camera.set(zoomAt(camera.get(), center(), factor));
+const resetZoom = () => zoomBy(1 / camera.get().scale);
 
 // The board stops pointerdown's default (so drawing never selects text), which
 // also stops an embedding page from giving this frame keyboard focus. Take it
@@ -117,13 +125,21 @@ window.addEventListener('pointerdown', () => { if (!document.hasFocus()) window.
 const undo = () => { if (!input.isDrawing()) { editor.finish(); model.undo(); } };
 const redo = () => { if (!input.isDrawing()) { editor.finish(); model.redo(); } };
 
-/** Applies a color or thickness to the selection. @returns {boolean} whether there was one */
+/** Applies a color or thickness to the selection. Notes have no thickness. */
 function restyle(patch) {
-  const ids = new Set(tools.selection());
-  if (!ids.size || settings.get().tool !== 'select') return false;
-  model.replaceStrokes(model.strokes().filter((s) => ids.has(s.id) && s.tool !== 'eraser').map((s) => ({ ...s, ...patch })));
-  return true;
+  const els = tools.selectedElements().filter((s) => s.tool !== 'eraser');
+  const updated = els
+    .map((s) => ({ ...s, ...patch, width: s.tool === 'note' ? s.width : patch.width ?? s.width }))
+    .filter((s, i) => s.color !== els[i].color || s.width !== els[i].width);
+  if (updated.length) model.replaceStrokes(updated);
 }
+
+const toFront = () => { if (!viewOnly) model.moveToEdge(tools.selection(), true); };
+const toBack = () => { if (!viewOnly) model.moveToEdge(tools.selection(), false); };
+
+// Where pasted things go: under the pointer, or the middle of the view.
+let pointerAt = null;
+const pastePoint = () => screenToBoard(camera.get(), pointerAt ?? center());
 
 // Switching tools drops the selection, except into select itself.
 settings.subscribe(({ tool }) => { if (tool !== 'select') tools.clearSelection(); });
@@ -146,15 +162,36 @@ async function savePng() {
 
 toolbar = createToolbar({
   model, settings, camera, undo, redo,
-  onImport: importFile, onExportPng: savePng, onFit: fit, onResetZoom: resetZoom, onStyle: restyle,
+  onImport: importFile, onExportPng: savePng, onFit: fit, onResetZoom: resetZoom,
 });
+const clipboard = createClipboard({
+  model, tools, settings, camera, pastePoint,
+  canEdit: () => !viewOnly,
+  notify: (text) => toolbar.notify(text, 4000),
+});
+selectionBar = createSelectionBar({
+  root: document.getElementById('selectionBar'),
+  camera,
+  getSelection: () => (viewOnly ? [] : tools.selectedElements()),
+  isBusy: () => tools.busy() || editingId !== null,
+  onStyle: restyle,
+  onDuplicate: () => clipboard.duplicate(),
+  onFront: toFront,
+  onBack: toBack,
+  onDelete: () => tools.deleteSelection(),
+});
+model.subscribe(() => selectionBar.update());
+camera.subscribe(() => selectionBar.update());
+window.addEventListener('resize', () => selectionBar.update());
 createShortcuts({
-  settings, undo, redo, fit, resetZoom,
+  settings, undo, redo, fit, resetZoom, zoomBy, toFront, toBack,
   canEdit: () => !viewOnly,
   deleteSelection: () => tools.deleteSelection(),
   selectAll: () => { settings.set({ tool: 'select' }); tools.selectAll(); },
   escape: () => { tools.cancel(); tools.clearSelection(); },
+  duplicate: () => clipboard.duplicate(),
 });
+createTitle({ input: document.getElementById('boardTitle'), model, readOnly: viewOnly });
 
 // ---------- Saving in this browser (when alone) ----------
 
@@ -214,11 +251,15 @@ function enterRoom(id) {
 // The finished stroke replaces the live one: tell the others it is done.
 model.subscribe(() => room?.presence.setLive(tools.current()));
 
-// Where this person's pointer is, for the others' cursors.
+// Where this person's pointer is: for the others' cursors, for pasting, and
+// for the cursor over resize handles and selected items.
 canvas.addEventListener('pointermove', (e) => {
-  room?.presence.setCursor(screenToBoard(camera.get(), { x: e.clientX, y: e.clientY }));
+  pointerAt = { x: e.clientX, y: e.clientY };
+  const p = screenToBoard(camera.get(), pointerAt);
+  room?.presence.setCursor(p);
+  if (e.buttons === 0) canvas.dataset.hover = (!viewOnly && tools.cursorAt(p)) || '';
 });
-canvas.addEventListener('pointerleave', () => room?.presence.setCursor(null));
+canvas.addEventListener('pointerleave', () => { pointerAt = null; room?.presence.setCursor(null); });
 
 async function copyLink(link, message) {
   try {

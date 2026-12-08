@@ -265,6 +265,7 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
           count: room.strokeCount(),
           maxStrokes: L.maxStrokes,
           stateVector: Y.decodeStateVector(Y.encodeStateVector(room.doc)),
+          doc: room.doc,
         });
         if (!verdict.ok) return reject(conn, verdict.reason === 'room-full' ? CLOSE_FULL : CLOSE_INVALID, verdict.reason);
         // Updates that depend on others the server never got are kept in

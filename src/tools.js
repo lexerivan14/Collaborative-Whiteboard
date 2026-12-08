@@ -6,11 +6,12 @@
 //   rect, ellipse, line, arrow   drag from one corner (or end) to the other
 //   text     click to type; click existing text to edit it
 //   note     click to place a sticky note and type on it
-//   select   click or drag a box to select, drag to move, Shift to add
+//   select   click or drag a box to select, drag to move, Shift to add,
+//            drag a corner handle to resize (Shift, or any text, keeps proportions)
 
 import { newId } from './ids.js';
 import { LIMITS } from './validate.js';
-import { topHit, insideBox, normalizeBox, moveElement, NOTE } from './geometry.js';
+import { topHit, insideBox, normalizeBox, moveElement, NOTE, groupBounds, handleAt, resizeBox, scaleElement } from './geometry.js';
 
 const MIN_DIST = 0.75;     // screen px between freehand points
 const MIN_SHAPE = 3;       // screen px a shape must be dragged
@@ -83,6 +84,14 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
   // ---- select ----
 
   function selectDown(p, shift) {
+    const corner = selectionHandle(p);
+    if (corner) {
+      const elements = selectedElements();
+      const box = groupBounds(elements);
+      const keepRatio = shift || elements.some((el) => el.tool === 'text');
+      gesture = { kind: 'resize', corner, box, elements, from: p, keepRatio, changed: false };
+      return;
+    }
     const hit = topHit(model.strokes(), p, slop());
     if (!hit) {
       if (!shift && selected.length) { selected = []; changed(); }
@@ -103,6 +112,13 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
   function selectedElements() {
     const want = new Set(liveSelection());
     return model.strokes().filter((s) => want.has(s.id));
+  }
+
+  /** The corner handle of the selection box at p, or null. */
+  function selectionHandle(p) {
+    if (settings.get().tool !== 'select' || !liveSelection().length) return null;
+    const box = groupBounds(selectedElements());
+    return box ? handleAt(box, p, scale()) : null;
   }
 
   // ---- the gesture ----
@@ -152,6 +168,15 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
       case 'shape': current.points[1] = p; break;
       case 'erase': for (const q of points) { eraseAlong(gesture.last, q); gesture.last = q; } return;
       case 'marquee': marquee = normalizeBox(gesture.from, p); break;
+      case 'resize': {
+        const to = resizeBox(gesture.box, gesture.corner, p.x - gesture.from.x, p.y - gesture.from.y,
+          { min: 8 / scale(), keepRatio: gesture.keepRatio });
+        const had = moved.length > 0;
+        moved = gesture.elements.map((el) => scaleElement(el, gesture.box, to));
+        gesture.changed = true;
+        if (!had) version++;
+        break;
+      }
       case 'move': {
         gesture.dx = p.x - gesture.from.x;
         gesture.dy = p.y - gesture.from.y;
@@ -181,6 +206,8 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
       const inside = model.strokes().filter((el) => insideBox(el, marquee)).map((el) => el.id);
       selected = g.shift ? [...new Set([...selected, ...inside])] : inside;
     } else if (g.kind === 'move' && (g.dx || g.dy) && moved.length) {
+      model.replaceStrokes(moved);
+    } else if (g.kind === 'resize' && g.changed && moved.length) {
       model.replaceStrokes(moved);
     }
     reset();
@@ -224,6 +251,19 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
       };
     },
     selection: () => [...liveSelection()],
+    /** The selected elements as they are on the board now. */
+    selectedElements,
+    /**
+     * What the pointer would do at p with the select tool: 'nw'/'ne'/'se'/'sw'
+     * (a resize handle), 'move' (over a selected element), or null.
+     */
+    cursorAt(p) {
+      const corner = selectionHandle(p);
+      if (corner) return corner;
+      if (settings.get().tool !== 'select') return null;
+      const hit = topHit(model.strokes(), p, slop());
+      return hit && liveSelection().includes(hit.id) ? 'move' : null;
+    },
     select(ids) { selected = [...ids]; changed(); },
     selectAll() { selected = model.strokes().filter((s) => s.tool !== 'eraser').map((s) => s.id); changed(); },
     clearSelection() { if (selected.length) { selected = []; changed(); } },

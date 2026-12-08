@@ -33,8 +33,26 @@
   </div>
 </div>
 
-<div class="toolbar" role="toolbar" aria-label="Drawing tools">
-  <div class="group edit-only" role="group" aria-label="Tool">
+<header class="titlebar ui" aria-label="Board">
+  <span class="mark" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="4"/><path d="M6.5 12.5c1.5-3 3-4.5 4-3.5s-.5 2.5.5 3 2-1 2.5-2.5"/></svg></span>
+  <input class="title-input" id="boardTitle" type="text" maxlength="100" placeholder="Untitled board" aria-label="Board title" spellcheck="false" autocomplete="off" />
+  <div class="menu-wrap">
+    <button class="btn" id="menuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mainMenu" aria-label="Board menu" data-tip="Menu">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12"/><path d="M4 10h12"/><path d="M4 14h12"/></svg>
+    </button>
+    <div class="menu" id="mainMenu" role="menu" aria-label="Board" hidden>
+      <button type="button" role="menuitem" class="edit-only" id="importBtn"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v9"/><path d="m6.5 9 3.5 3.5L13.5 9"/><path d="M4 12.5v2A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg><span>Import JSON…</span></button>
+      <button type="button" role="menuitem" id="copyBtn"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/></svg><span>Copy board as JSON</span></button>
+      <button type="button" role="menuitem" id="pngBtn"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="11" rx="1.5"/><circle cx="7.5" cy="8.5" r="1.25"/><path d="m16.5 13-3.5-3.5-6.5 6"/></svg><span>Export PNG</span></button>
+      <div class="menu-sep edit-only" role="separator"></div>
+      <button type="button" role="menuitem" class="danger edit-only" id="clearBtn"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12"/><path d="M8 6V4.5h4V6"/><path d="M5.5 6l.8 9.6a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.8-9.6"/></svg><span>Clear board</span></button>
+    </div>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" hidden />
+</header>
+
+<div class="rail ui edit-only" role="toolbar" aria-label="Tools" aria-orientation="vertical">
+  <div class="group" role="group" aria-label="Tool">
     <button class="btn" data-tool="select" type="button" aria-pressed="false" aria-label="Select and move" data-tip="Select" data-key="V">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 3.5 15 9.2l-4.4 1.1-2.2 4.2Z"/></svg>
     </button>
@@ -62,10 +80,19 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5h11v7l-4 4h-7Z"/><path d="M11.5 15.5v-4h4"/></svg>
     </button>
   </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="group" role="group" aria-label="History">
+    <button class="btn" id="undoBtn" type="button" aria-label="Undo" data-tip="Undo" data-key="⌘Z">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 4 8.5 7.5 12"/><path d="M4 8.5h7.5a4.5 4.5 0 0 1 0 9H9"/></svg>
+    </button>
+    <button class="btn" id="redoBtn" type="button" aria-label="Redo" data-tip="Redo" data-key="⇧⌘Z">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 16 8.5 12.5 12"/><path d="M16 8.5H8.5a4.5 4.5 0 0 0 0 9H11"/></svg>
+    </button>
+  </div>
+</div>
 
-  <span class="sep edit-only" aria-hidden="true"></span>
-
-  <div class="group edit-only" role="group" aria-label="Thickness" id="widths">
+<div class="stylebar ui edit-only" id="stylebar" role="toolbar" aria-label="Style">
+  <div class="group" role="group" aria-label="Thickness" id="widths">
     <button class="btn" type="button" data-width="2" aria-label="Thin, 2 pixels" data-tip="Thin" data-key="1">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" class="w-thin"/></svg>
     </button>
@@ -76,50 +103,34 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11" class="w-bold"/></svg>
     </button>
   </div>
-
-  <span class="sep before-colors edit-only" aria-hidden="true"></span>
-
-  <div class="group colors edit-only" role="group" aria-label="Color" id="colors"></div>
-
-  <span class="sep after-colors edit-only" aria-hidden="true"></span>
-
-  <div class="group edit-only" role="group" aria-label="History">
-    <button class="btn" id="undoBtn" type="button" aria-label="Undo" data-tip="Undo" data-key="⌘Z">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5 4 8.5 7.5 12"/><path d="M4 8.5h7.5a4.5 4.5 0 0 1 0 9H9"/></svg>
-    </button>
-    <button class="btn" id="redoBtn" type="button" aria-label="Redo" data-tip="Redo" data-key="⇧⌘Z">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 16 8.5 12.5 12"/><path d="M16 8.5H8.5a4.5 4.5 0 0 0 0 9H11"/></svg>
-    </button>
-    <button class="btn" id="clearBtn" type="button" aria-label="Clear board" data-tip="Clear board">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12"/><path d="M8 6V4.5h4V6"/><path d="M5.5 6l.8 9.6a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.8-9.6"/></svg>
-    </button>
-  </div>
-
-  <span class="sep edit-only" aria-hidden="true"></span>
-
-  <div class="group" role="group" aria-label="Files">
-    <button class="btn edit-only" id="importBtn" type="button" aria-label="Import JSON" data-tip="Import JSON">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v9"/><path d="m6.5 9 3.5 3.5L13.5 9"/><path d="M4 12.5v2A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg>
-    </button>
-    <button class="btn" id="copyBtn" type="button" aria-label="Copy strokes as JSON" data-tip="Copy as JSON">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/></svg>
-    </button>
-    <button class="btn" id="pngBtn" type="button" aria-label="Export as PNG image" data-tip="Export PNG">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="11" rx="1.5"/><circle cx="7.5" cy="8.5" r="1.25"/><path d="m16.5 13-3.5-3.5-6.5 6"/></svg>
-    </button>
-    <input type="file" id="importFile" accept=".json,application/json" hidden />
-  </div>
-
   <span class="sep" aria-hidden="true"></span>
-
-  <div class="group" role="group" aria-label="View">
-    <button class="btn" id="fitBtn" type="button" aria-label="Zoom to fit" data-tip="Zoom to fit" data-key="⇧1">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5V5a1 1 0 0 1 1-1h2.5"/><path d="M12.5 4H15a1 1 0 0 1 1 1v2.5"/><path d="M16 12.5V15a1 1 0 0 1-1 1h-2.5"/><path d="M7.5 16H5a1 1 0 0 1-1-1v-2.5"/><rect x="7.5" y="7.5" width="5" height="5" rx="1"/></svg>
-    </button>
-    <button class="btn zoom" id="zoomBtn" type="button" aria-label="Zoom 100%. Reset to 100%" data-tip="Reset to 100%" data-key="⇧0">100%</button>
-  </div>
+  <div class="group colors" role="group" aria-label="Color" id="colors"></div>
 </div>
 
+<div class="selbar ui" id="selectionBar" role="toolbar" aria-label="Selected items" hidden>
+  <div class="group colors" role="group" aria-label="Color" id="selColors"></div>
+  <span class="sep" id="selWidthSep" aria-hidden="true"></span>
+  <div class="group" role="group" aria-label="Thickness" id="selWidths">
+    <button class="btn" type="button" data-sel-width="2" aria-label="Thin" data-tip="Thin"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" class="w-thin"/></svg></button>
+    <button class="btn" type="button" data-sel-width="4" aria-label="Medium" data-tip="Medium"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" class="w-medium"/></svg></button>
+    <button class="btn" type="button" data-sel-width="8" aria-label="Bold" data-tip="Bold"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11" class="w-bold"/></svg></button>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="btn" id="dupBtn" type="button" aria-label="Duplicate" data-tip="Duplicate" data-key="⌘D"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/><path d="M11.5 9.5v4"/><path d="M9.5 11.5h4"/></svg></button>
+  <button class="btn" id="frontBtn" type="button" aria-label="Bring to front" data-tip="Bring to front" data-key="]"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="1.5" class="fill"/><path d="M13 4.5H5.5a1 1 0 0 0-1 1V13"/></svg></button>
+  <button class="btn" id="backBtn" type="button" aria-label="Send to back" data-tip="Send to back" data-key="["><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="9" height="9" rx="1.5" class="fill"/><path d="M16 7v8a1 1 0 0 1-1 1H7"/></svg></button>
+  <button class="btn" id="deleteBtn" type="button" aria-label="Delete" data-tip="Delete" data-key="Del"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12"/><path d="M8 6V4.5h4V6"/><path d="M5.5 6l.8 9.6a1 1 0 0 0 1 .9h5.4a1 1 0 0 0 1-.9l.8-9.6"/></svg></button>
+</div>
+
+<div class="zoombar ui" role="toolbar" aria-label="Zoom">
+  <button class="btn" id="zoomOutBtn" type="button" aria-label="Zoom out" data-tip="Zoom out" data-key="⌘−"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg></button>
+  <button class="btn zoom" id="zoomBtn" type="button" aria-label="Zoom 100%. Reset to 100%" data-tip="Reset to 100%" data-key="⇧0">100%</button>
+  <button class="btn" id="zoomInBtn" type="button" aria-label="Zoom in" data-tip="Zoom in" data-key="⌘+"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/><path d="M10 5v10"/></svg></button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="btn" id="fitBtn" type="button" aria-label="Zoom to fit" data-tip="Zoom to fit" data-key="⇧1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5V5a1 1 0 0 1 1-1h2.5"/><path d="M12.5 4H15a1 1 0 0 1 1 1v2.5"/><path d="M16 12.5V15a1 1 0 0 1-1 1h-2.5"/><path d="M7.5 16H5a1 1 0 0 1-1-1v-2.5"/><rect x="7.5" y="7.5" width="5" height="5" rx="1"/></svg></button>
+</div>
+
+<div class="toast" id="toast" aria-hidden="true"></div>
 <div class="tip" id="tip" role="tooltip"></div>
 <p class="sr-only" id="status" aria-live="polite"></p>
 

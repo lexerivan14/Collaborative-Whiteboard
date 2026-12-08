@@ -4,7 +4,7 @@
 
 import { viewTransform } from './coords.js';
 import { GRID, gridLayout } from './grid.js';
-import { elementBounds, fontSize, TEXT, NOTE } from './geometry.js';
+import { elementBounds, fontSize, TEXT, NOTE, groupBounds, handlePoints, HANDLE, CORNERS } from './geometry.js';
 
 const SELECT = '#2F80ED';
 
@@ -27,7 +27,7 @@ export function noteFill(hex) {
 }
 
 /** Splits text into lines that fit maxWidth, breaking at spaces where it can. */
-function wrapText(g, text, maxWidth) {
+export function wrapText(g, text, maxWidth) {
   const out = [];
   for (const para of text.split('\n')) {
     let line = '';
@@ -47,6 +47,34 @@ function wrapText(g, text, maxWidth) {
     out.push(line.trimEnd());
   }
   return out;
+}
+
+const fitCache = new Map();
+
+/**
+ * The biggest font size at which a sticky note's text fits inside it, and the
+ * lines it wraps into, so short notes read large and long ones still fit.
+ * Measured with g, which must be a 2D context.
+ * @returns {{size:number, lines:string[], lineHeight:number}}
+ */
+export function fitNoteText(g, text, w, h) {
+  const key = w.toFixed(1) + 'x' + h.toFixed(1) + ':' + text;
+  const hit = fitCache.get(key);
+  if (hit) return hit;
+  const innerW = Math.max(1, w - NOTE.padding * 2), innerH = Math.max(1, h - NOTE.padding * 2);
+  const max = Math.max(NOTE.minFont, Math.min(NOTE.maxFont, Math.min(w, h) / 5));
+  let result = null;
+  g.save();
+  for (let size = max; ; size = Math.max(NOTE.minFont, size * 0.9)) {
+    g.font = `${size}px ${TEXT.font}`;
+    const lines = wrapText(g, text, innerW);
+    result = { size, lines, lineHeight: size * TEXT.lineHeight };
+    if (lines.length * result.lineHeight <= innerH || size === NOTE.minFont) break;
+  }
+  g.restore();
+  if (fitCache.size > 500) fitCache.clear();
+  fitCache.set(key, result);
+  return result;
 }
 
 function drawPath(g, pts, width) {
@@ -125,17 +153,17 @@ export function drawStroke(g, s) {
       g.stroke();
       g.globalAlpha = 1;
       if (s.text) {
+        const fit = fitNoteText(g, s.text, w, h);
         g.save();
         g.beginPath();
         g.rect(x, y, w, h);
         g.clip();
         g.fillStyle = INK;
-        g.font = `${NOTE.fontSize}px ${TEXT.font}`;
+        g.font = `${fit.size}px ${TEXT.font}`;
         g.textBaseline = 'middle';
-        const lh = NOTE.fontSize * TEXT.lineHeight;
-        wrapText(g, s.text, w - NOTE.padding * 2).forEach((line, i) => {
-          g.fillText(line, x + NOTE.padding, y + NOTE.padding + (i + 0.5) * lh);
-        });
+        g.textAlign = 'center';
+        const top = y + Math.max(NOTE.padding, (h - fit.lines.length * fit.lineHeight) / 2);
+        fit.lines.forEach((line, i) => g.fillText(line, x + w / 2, top + (i + 0.5) * fit.lineHeight));
         g.restore();
       }
       break;
@@ -213,9 +241,27 @@ export function createRenderer({ gridCanvas, canvas, model, camera, getLive, get
       ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5,
         Math.round((b.maxX - b.minX) * view.scale + pad * 2), Math.round((b.maxY - b.minY) * view.scale + pad * 2));
     };
-    ctx.setLineDash([4, 3]);
-    for (const el of o.selected) box(elementBounds(el), 4);
-    ctx.setLineDash([]);
+    // Several elements: a light outline around each, and one box around all.
+    if (o.selected.length > 1) {
+      ctx.globalAlpha = 0.5;
+      for (const el of o.selected) if (el.tool !== 'eraser') box(elementBounds(el), 2);
+      ctx.globalAlpha = 1;
+    }
+    const all = o.selected.length ? groupBounds(o.selected) : null;
+    if (all) {
+      ctx.lineWidth = 1.5;
+      box(all, HANDLE.pad);
+      ctx.lineWidth = 1;
+      const pts = handlePoints(all, view.scale);
+      const half = HANDLE.size / 2;
+      ctx.fillStyle = '#FFFFFF';
+      for (const c of CORNERS) {
+        const x = Math.round(pts[c].x * view.scale + view.x - half) + 0.5;
+        const y = Math.round(pts[c].y * view.scale + view.y - half) + 0.5;
+        ctx.fillRect(x, y, HANDLE.size, HANDLE.size);
+        ctx.strokeRect(x, y, HANDLE.size, HANDLE.size);
+      }
+    }
     if (o.marquee) {
       ctx.fillStyle = 'rgba(47, 128, 237, 0.08)';
       const m = o.marquee;
@@ -256,7 +302,7 @@ export function createRenderer({ gridCanvas, canvas, model, camera, getLive, get
   }
 
   model.subscribe((change) => {
-    if (change.type === 'history') return;
+    if (change.type === 'history' || change.type === 'title') return;
     if (change.type === 'add' && !committedDirty) {
       toBoard(cctx);
       drawStroke(cctx, change.stroke);
