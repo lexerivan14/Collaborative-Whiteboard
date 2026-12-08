@@ -377,3 +377,9 @@ body.view-only .edit-only { display: none; }
 .share-menu button:hover, .share-menu button:focus-visible { background: var(--hover); outline: none; }
 .topbar { position: fixed; }
 .topbar, .cursors, .hint { user-select: none; -webkit-user-select: none; }
+
+/* Medium widths: the toolbar no longer fits on one line, so colors take a row of their own. */
+@media (max-width: 920px) {
+  .colors { order: 5; width: 100%; justify-content: center; }
+  .sep.before-colors, .sep.after-colors { display: none; }
+}
