@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import { createSyncServer } from './sync-server.js';
 import { createModel } from '../src/model.js';
+import { viewIdFor } from '../src/room.js';
 
 const stroke = (id, extra = {}) => ({ id, points: [{ x: 1, y: 2 }], color: '#37352F', width: 4, tool: 'pen', ...extra });
 const quiet = { log() {}, error() {} };
@@ -27,9 +28,9 @@ async function start(limits) {
   port = app.server.address().port;
 }
 
-function client(room = 'room-one') {
+function client(room = 'room-one', base = '/yjs') {
   const doc = new Y.Doc();
-  const provider = new WebsocketProvider(`ws://127.0.0.1:${port}/yjs`, room, doc, { disableBc: true, maxBackoffTime: 100 });
+  const provider = new WebsocketProvider(`ws://127.0.0.1:${port}${base}`, room, doc, { disableBc: true, maxBackoffTime: 100 });
   const c = { doc, provider, model: createModel({ doc }), closes: [] };
   provider.on('connection-close', (e) => c.closes.push(e?.code));
   clients.push(c);
@@ -137,6 +138,36 @@ describe('sync server', () => {
     await synced(a);
     for (let i = 0; i < 200; i++) a.provider.awareness.setLocalStateField('n', i);
     await waitFor(() => a.closes.includes(1008));
+  });
+
+  it('view-only links see the board live but cannot change it', async () => {
+    const a = client();
+    await synced(a);
+    a.model.addStroke(stroke('a1'));
+    const v = client(viewIdFor('room-one'), '/yjs/view');
+    await waitFor(() => ids(v).join() === 'a1');
+    a.model.addStroke(stroke('a2'));
+    await waitFor(() => ids(v).join() === 'a1,a2');
+    v.model.addStroke(stroke('sneaky'));       // the app never does this, but a client could
+    await new Promise((r) => setTimeout(r, 200));
+    expect(ids(a)).toEqual(['a1', 'a2']);
+    const later = client();
+    await waitFor(() => later.provider.synced);
+    expect(ids(later)).toEqual(['a1', 'a2']);
+  });
+
+  it('view-only links work after a restart, and only for rooms that exist', async () => {
+    const a = client();
+    await synced(a);
+    a.model.addStroke(stroke('kept'));
+    await waitFor(() => fs.existsSync(path.join(dataDir, 'rooms', 'room-one.yjs')));
+    a.provider.destroy();
+    await app.close();
+    await start();
+    const v = client(viewIdFor('room-one'), '/yjs/view');
+    await waitFor(() => ids(v).join() === 'kept');
+    const missing = client(viewIdFor('no-such-room'), '/yjs/view');
+    await waitFor(() => missing.closes.includes(4404));
   });
 
   it('serves the built app, and nothing outside it', async () => {

@@ -1,7 +1,7 @@
 // The toolbar: tool, thickness and colour buttons, undo, clear and copy,
 // tooltips, plus the empty-board hint and the screen-reader stroke count.
 
-import { COLORS } from './settings.js';
+import { COLORS, SHAPE_TOOLS } from './settings.js';
 
 const IS_MAC = /Mac|iP/.test(navigator.platform);
 /** Shortcut labels are written Mac-style in the HTML (⌘, ⇧); show Ctrl elsewhere. */
@@ -13,13 +13,17 @@ const keyLabel = (k) => (IS_MAC ? k : k.replace('⇧⌘', 'Ctrl+Shift+').replace
  *   camera:ReturnType<import('./coords.js').createCamera>,
  *   undo:() => void, redo:() => void,
  *   onImport:(file: File) => void, onExportPng:() => void,
- *   onFit:() => void, onResetZoom:() => void}} opts
+ *   onFit:() => void, onResetZoom:() => void,
+ *   onStyle?:(patch:{color?:string, width?:number}) => boolean}} opts
+ *   onStyle: applies a color or thickness to the selection; true if there was one.
  */
-export function createToolbar({ model, settings, camera, undo, redo, onImport, onExportPng, onFit, onResetZoom }) {
+export function createToolbar({ model, settings, camera, undo, redo, onImport, onExportPng, onFit, onResetZoom, onStyle = () => false }) {
   const toolbar = document.querySelector('.toolbar');
   const canvas = document.getElementById('board');
-  const penBtn = document.getElementById('penBtn');
-  const eraserBtn = document.getElementById('eraserBtn');
+  const toolBtns = [...toolbar.querySelectorAll('[data-tool]')];
+  const shapeBtn = document.getElementById('shapeBtn');
+  const shapeMenu = document.getElementById('shapeMenu');
+  const shapeItems = [...shapeMenu.querySelectorAll('[data-shape]')];
   const widthBtns = [...document.querySelectorAll('[data-width]')];
   const colorWrap = document.getElementById('colors');
   const hint = document.getElementById('hint');
@@ -42,22 +46,59 @@ export function createToolbar({ model, settings, camera, undo, redo, onImport, o
     b.style.setProperty('--c', hex);
     b.setAttribute('aria-label', name);
     b.dataset.tip = name;
-    b.addEventListener('click', () => settings.set({ color: hex, tool: 'pen' }));
+    b.addEventListener('click', () => {
+      // With a selection, recolor it; otherwise pick the color to draw with.
+      const recolored = onStyle({ color: hex });
+      const { tool } = settings.get();
+      settings.set({ color: hex, tool: !recolored && (tool === 'eraser' || tool === 'select') ? 'pen' : tool });
+    });
     colorWrap.appendChild(b);
     return { b, hex };
   });
 
-  function sync({ tool, color, width }) {
-    penBtn.setAttribute('aria-pressed', String(tool === 'pen'));
-    eraserBtn.setAttribute('aria-pressed', String(tool === 'eraser'));
+  function sync({ tool, shape, color, width }) {
+    const isShape = SHAPE_TOOLS.includes(tool);
+    toolBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === tool || (b.dataset.tool === 'shape' && isShape))));
+    shapeItems.forEach((b) => b.setAttribute('aria-checked', String(isShape && b.dataset.shape === tool)));
+    const pick = shapeItems.find((b) => b.dataset.shape === shape);
+    if (pick) {
+      shapeBtn.querySelector('svg').innerHTML = pick.querySelector('svg').innerHTML;
+      shapeBtn.dataset.key = pick.dataset.key;
+    }
+    canvas.dataset.tool = tool;
     widthBtns.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.width) === width)));
     swatches.forEach(({ b, hex }) => b.setAttribute('aria-pressed', String(hex === color)));
     canvas.classList.toggle('eraser', tool === 'eraser');
   }
 
-  penBtn.addEventListener('click', () => settings.set({ tool: 'pen' }));
-  eraserBtn.addEventListener('click', () => settings.set({ tool: 'eraser' }));
-  widthBtns.forEach((b) => b.addEventListener('click', () => settings.set({ width: Number(b.dataset.width) })));
+  toolBtns.forEach((b) => {
+    if (b.dataset.tool !== 'shape') b.addEventListener('click', () => { closeShapes(); settings.set({ tool: b.dataset.tool }); });
+  });
+  widthBtns.forEach((b) => b.addEventListener('click', () => {
+    onStyle({ width: Number(b.dataset.width) });
+    settings.set({ width: Number(b.dataset.width) });
+  }));
+
+  // Shapes: the button picks the last shape used and opens the shape menu.
+  function closeShapes() {
+    shapeMenu.hidden = true;
+    shapeBtn.setAttribute('aria-expanded', 'false');
+  }
+  shapeBtn.addEventListener('click', () => {
+    settings.set({ tool: settings.get().shape });
+    const open = shapeMenu.hidden;
+    shapeMenu.hidden = !open;
+    shapeBtn.setAttribute('aria-expanded', String(open));
+    if (open) hideTip();
+  });
+  shapeItems.forEach((b) => b.addEventListener('click', () => {
+    settings.set({ tool: b.dataset.shape });
+    closeShapes();
+  }));
+  window.addEventListener('pointerdown', (e) => {
+    if (!shapeMenu.hidden && !(e.target instanceof Element && e.target.closest('.shape-pick'))) closeShapes();
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeShapes(); });
   settings.subscribe(sync);
 
   // ---------- Board status ----------
@@ -200,5 +241,5 @@ export function createToolbar({ model, settings, camera, undo, redo, onImport, o
   sync(settings.get());
   changed();
 
-  return { hideTip, notify, keyLabel };
+  return { hideTip, notify, keyLabel, closeShapes };
 }

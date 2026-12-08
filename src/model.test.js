@@ -279,3 +279,24 @@ describe('model', () => {
     });
   });
 });
+
+describe('replaceStrokes', () => {
+  const s = (id, x = 0) => ({ id, points: [{ x, y: 0 }], color: '#37352F', width: 4, tool: 'pen' });
+
+  it('swaps elements in place, keeping their order, as one undo step', () => {
+    const m = createModel();
+    ['a', 'b', 'c'].forEach((id) => m.addStroke(s(id)));
+    expect(m.replaceStrokes([s('a', 5), s('c', 7)])).toBe(true);
+    expect(m.strokes().map((x) => [x.id, x.points[0].x])).toEqual([['a', 5], ['b', 0], ['c', 7]]);
+    m.undo();
+    expect(m.strokes().map((x) => [x.id, x.points[0].x])).toEqual([['a', 0], ['b', 0], ['c', 0]]);
+    m.redo();
+    expect(m.strokes()[2].points[0].x).toBe(7);
+  });
+
+  it('does nothing for ids that are not on the board', () => {
+    const m = createModel({ strokes: [s('a')] });
+    expect(m.replaceStrokes([s('zz')])).toBe(false);
+    expect(m.canUndo()).toBe(false);
+  });
+});

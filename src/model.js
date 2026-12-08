@@ -7,7 +7,8 @@ import * as Y from 'yjs';
 
 /**
  * @typedef {{x:number, y:number}} Point             in board coordinates
- * @typedef {{id:string, points:Point[], color:string, width:number, tool:'pen'|'eraser'}} Stroke
+ * @typedef {{id:string, points:Point[], color:string, width:number, tool:string, text?:string}} Stroke
+ *   tool: pen | eraser | rect | ellipse | line | arrow | text | note (see validate.js)
  * @typedef {{type:'add', stroke:Stroke} | {type:'reset'} | {type:'history'}} Change
  *   add: one stroke was added at the top, so it can be drawn on its own
  *   reset: anything else changed the strokes; redraw them all
@@ -15,6 +16,8 @@ import * as Y from 'yjs';
  */
 
 const copyStroke = (s) => ({ ...s, points: s.points.map((p) => ({ x: p.x, y: p.y })) });
+// Elements are stored whole: shapes, text and notes have the same fields as a
+// stroke (two corners, or one point) plus text where they hold some.
 
 function checkStroke(stroke) {
   if (!stroke || typeof stroke.id !== 'string' || !stroke.id) throw new Error('A stroke needs an id');
@@ -78,6 +81,27 @@ export function createModel({ strokes = [], doc = new Y.Doc() } = {}) {
       current().forEach((s, i) => { if (wanted.has(s.id)) at.push(i); });
       if (!at.length) return false;
       change(() => { for (let k = at.length - 1; k >= 0; k--) list.delete(at[k], 1); });
+      return true;
+    },
+
+    /**
+     * Swaps elements for new versions with the same ids, in place, as one
+     * undo step (used to move elements and edit text).
+     * @param {Stroke[]} updated @returns {boolean} whether anything changed
+     */
+    replaceStrokes(updated) {
+      updated.forEach(checkStroke);
+      const byId = new Map(updated.map((s) => [s.id, s]));
+      const at = [];
+      current().forEach((s, i) => { if (byId.has(s.id)) at.push(i); });
+      if (!at.length) return false;
+      const items = current();
+      change(() => {
+        for (const i of at) {
+          list.delete(i, 1);
+          list.insert(i, [copyStroke(byId.get(items[i].id))]);
+        }
+      });
       return true;
     },
 
