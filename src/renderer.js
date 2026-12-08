@@ -10,8 +10,15 @@ const SELECT = '#2F80ED';
 
 const INK = '#37352F';
 
-/** A pale version of a color, for sticky notes. */
+// Sticky-note paper for each palette color; the default ink gives a yellow note.
+const NOTE_FILLS = {
+  '#37352F': '#FBF0C9', '#787774': '#EEEEEC', '#E03E3E': '#FBE2E2',
+  '#D9730D': '#FBE8D7', '#0F7B6C': '#DCEFEA', '#0B6E99': '#DCEBF3',
+};
+
+/** The paper color of a sticky note drawn in a color. */
 export function noteFill(hex) {
+  if (NOTE_FILLS[hex.toUpperCase()]) return NOTE_FILLS[hex.toUpperCase()];
   let h = hex.slice(1);
   if (h.length === 3) h = h.replace(/./g, '$&$&');
   const n = parseInt(h, 16);
@@ -113,7 +120,7 @@ export function drawStroke(g, s) {
       g.fill();
       g.shadowColor = 'transparent';
       g.strokeStyle = s.color;
-      g.globalAlpha = 0.35;
+      g.globalAlpha = 0.2;
       g.lineWidth = 1;
       g.stroke();
       g.globalAlpha = 1;

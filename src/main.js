@@ -106,6 +106,11 @@ const fit = () => camera.set(fitView(strokeBounds(model.strokes()),
 const resetZoom = () => camera.set(zoomAt(camera.get(),
   { x: window.innerWidth / 2, y: window.innerHeight / 2 }, 1 / camera.get().scale));
 
+// The board stops pointerdown's default (so drawing never selects text), which
+// also stops an embedding page from giving this frame keyboard focus. Take it
+// on any press, so shortcuts work when the board is shown inside a frame.
+window.addEventListener('pointerdown', () => { if (!document.hasFocus()) window.focus(); }, true);
+
 // ---------- Editing ----------
 
 // Undo and redo are ignored mid-stroke.
@@ -263,9 +268,11 @@ if (viewOnly) {
   // Sharing needs the sync server. Where the app is hosted without one (a
   // static host, a preview frame), hide the button instead of failing later.
   shareBtn.hidden = true;
-  fetch(new URL('/healthz', location.href), { cache: 'no-store' })
-    .then((r) => { if (r.ok) shareBtn.hidden = false; })
-    .catch(() => {});
+  if (self.origin !== 'null') {        // sandboxed frames and file:// pages have no server
+    fetch(new URL('/healthz', location.href), { cache: 'no-store' })
+      .then((r) => { if (r.ok) shareBtn.hidden = false; })
+      .catch(() => {});
+  }
 }
 
 if (saved.status === 'corrupt') {
