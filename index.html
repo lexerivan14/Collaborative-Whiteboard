@@ -14,7 +14,17 @@
 <canvas id="grid" aria-hidden="true"></canvas>
 <canvas id="board" aria-label="Whiteboard. Draw with a mouse, finger or pen."></canvas>
 
+<div class="cursors" id="cursors" aria-hidden="true"></div>
+
 <p class="hint" id="hint">Draw anywhere</p>
+
+<div class="topbar">
+  <div class="people" id="people" hidden></div>
+  <button class="share" id="shareBtn" type="button" aria-label="Copy invite link">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-.9.9"/><path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l.9-.9"/></svg>
+    <span>Share</span>
+  </button>
+</div>
 
 <div class="toolbar" role="toolbar" aria-label="Drawing tools">
   <div class="group" role="group" aria-label="Tool">

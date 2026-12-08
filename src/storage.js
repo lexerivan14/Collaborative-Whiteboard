@@ -84,7 +84,8 @@ export function createAutosave({ model, storage, delay = 300, onError = () => {}
     }
   }
 
-  const unsubscribe = model.subscribe(() => {
+  const unsubscribe = model.subscribe((change) => {
+    if (change.type === 'history') return;
     clearTimeout(timer);
     timer = setTimeout(save, delay);
   });

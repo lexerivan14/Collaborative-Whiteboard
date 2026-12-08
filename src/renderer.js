@@ -38,7 +38,8 @@ export function drawStroke(g, s) {
  * @param {{gridCanvas:HTMLCanvasElement, canvas:HTMLCanvasElement,
  *   model:ReturnType<import('./model.js').createModel>,
  *   camera:ReturnType<import('./coords.js').createCamera>,
- *   getLive:() => (import('./model.js').Stroke|null)}} opts
+ *   getLive:() => import('./model.js').Stroke[]}} opts
+ *   getLive: strokes being drawn right now, by this person and others.
  */
 export function createRenderer({ gridCanvas, canvas, model, camera, getLive }) {
   const getView = camera.get;
@@ -102,9 +103,9 @@ export function createRenderer({ gridCanvas, canvas, model, camera, getLive }) {
       clearAll(ctx);
       ctx.drawImage(committed, 0, 0);
       const live = getLive();
-      if (live) {
+      if (live.length) {
         toBoard(ctx);
-        drawStroke(ctx, live);
+        for (const s of live) drawStroke(ctx, s);
       }
       needsRender = false;
     }
@@ -112,6 +113,7 @@ export function createRenderer({ gridCanvas, canvas, model, camera, getLive }) {
   }
 
   model.subscribe((change) => {
+    if (change.type === 'history') return;
     if (change.type === 'add' && !committedDirty) {
       toBoard(cctx);
       drawStroke(cctx, change.stroke);
