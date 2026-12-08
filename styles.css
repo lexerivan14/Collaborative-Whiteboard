@@ -383,3 +383,8 @@ body.view-only .edit-only { display: none; }
   .colors { order: 5; width: 100%; justify-content: center; }
   .sep.before-colors, .sep.after-colors { display: none; }
 }
+
+/* Thickness button icons (classes, not inline styles, so a strict Content-Security-Policy allows them). */
+.btn svg .w-thin { stroke-width: 1.25; }
+.btn svg .w-medium { stroke-width: 2.5; }
+.btn svg .w-bold { stroke-width: 4.5; }

@@ -176,6 +176,14 @@ const shareBtn = document.getElementById('shareBtn');
 const shareMenu = document.getElementById('shareMenu');
 const people = document.getElementById('people');
 
+function refusalMessage(reason) {
+  if (viewOnly) return 'This view-only link does not lead to a board.';
+  if (reason === 'room-full') return 'This board has reached its size limit, so new changes are not shared. Remove some items, then reload.';
+  if (reason === 'too-many-rooms') return 'Too many new boards were started from this network. Try again in a while.';
+  if (reason === 'server-full') return 'The server has no room for new boards right now.';
+  return 'The server stopped syncing this board. Reload the page to try again.';
+}
+
 function connect({ id, serverUrl, cacheName }) {
   const connection = joinRoom({
     doc: model.doc,
@@ -183,9 +191,7 @@ function connect({ id, serverUrl, cacheName }) {
     serverUrl,
     cacheName,
     onState: (s) => room?.presence.setConnection(s),
-    onRefused: () => toolbar.notify(viewOnly
-      ? 'This view-only link does not lead to a board.'
-      : 'The server stopped syncing this board. Reload the page to try again.', 8000),
+    onRefused: (reason) => toolbar.notify(refusalMessage(reason), 8000),
   });
   people.hidden = false;
   const presence = createPresenceView({
