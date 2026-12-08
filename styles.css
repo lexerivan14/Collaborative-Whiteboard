@@ -186,3 +186,103 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .hint, .tip { transition: none; }
 }
+
+/* ---------- Collaboration: share button, people, cursors ---------- */
+
+.topbar {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--line, #E9E9E7);
+  border-radius: 8px;
+  background: #fff;
+  color: #37352F;
+  font: 500 13px/1 Inter, system-ui, sans-serif;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, .06);
+  cursor: pointer;
+}
+.share:hover { background: #F7F7F5; }
+.share:focus-visible { outline: 2px solid #2F80ED; outline-offset: 2px; }
+.share svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+
+.people {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--line, #E9E9E7);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, .06);
+  font: 500 12px/1 Inter, system-ui, sans-serif;
+  color: #787774;
+}
+.people[hidden] { display: none; }
+
+.presence-status { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.presence-dot { width: 8px; height: 8px; border-radius: 50%; background: #C7C6C4; }
+.people[data-state="live"] .presence-dot { background: #0F7B6C; }
+.people[data-state="reconnecting"] .presence-dot,
+.people[data-state="connecting"] .presence-dot { background: #D9730D; animation: pulse 1.2s ease-in-out infinite; }
+.people[data-state="offline"] .presence-dot { background: #E03E3E; }
+/* "Offline" is enough on screen; the full message is in the tooltip. */
+.people[data-state="offline"] .presence-state { max-width: 4.5em; overflow: hidden; text-overflow: clip; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.presence-avatars { display: flex; }
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+.avatar:first-child { margin-left: 0; }
+
+.cursors { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.cursor { position: absolute; left: 0; top: 0; will-change: transform; transition: transform 50ms linear; }
+.cursor svg { display: block; width: 16px; height: 16px; fill: var(--c); stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; }
+.cursor span {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--c);
+  color: #fff;
+  font: 500 11px/1.4 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .topbar { top: 8px; right: 8px; }
+  .presence-state { display: none; }
+  .share span { display: none; }
+  .share { padding: 0 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor { transition: none; }
+  .presence-dot { animation: none !important; }
+}
+.share[hidden] { display: none; }

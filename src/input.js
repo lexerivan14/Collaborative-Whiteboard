@@ -12,10 +12,13 @@ import { screenToBoard, panBy, zoomAt } from './coords.js';
 import { pinchView, wheelPixels, wheelZoomFactor } from './gestures.js';
 import { ERASER_SCALE, ERASER_COLOR } from './settings.js';
 import { newId } from './ids.js';
+import { LIMITS } from './validate.js';
 
 const MIN_DIST = 0.75;   // CSS px on screen; drop points closer than this
 
 const round2 = (v) => Math.round(v * 100) / 100;
+// Points stay inside the limits that imported files and the sync server allow.
+const clampCoord = (v) => Math.max(-LIMITS.maxCoord, Math.min(LIMITS.maxCoord, round2(v)));
 
 /**
  * @param {{canvas:HTMLCanvasElement,
@@ -43,14 +46,19 @@ export function createInput({ canvas, model, settings, camera, onChange, onStart
 
   function boardPoint(sp) {
     const p = screenToBoard(camera.get(), sp);
-    return { x: round2(p.x), y: round2(p.y) };
+    return { x: clampCoord(p.x), y: clampCoord(p.y) };
   }
 
   function addPoint(p) {
     const pts = current.points;
     const prev = pts[pts.length - 1];
     if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) * camera.get().scale < MIN_DIST) return;
-    pts.push(p);
+    if (pts.length >= LIMITS.maxPointsPerStroke) {
+      // A very long stroke is saved in pieces that join up seamlessly.
+      model.addStroke(current);
+      current = { ...current, id: newId(), points: [prev] };
+    }
+    current.points.push(p);
   }
 
   const setCursor = () => {

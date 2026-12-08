@@ -217,25 +217,6 @@ describe('model', () => {
     });
   });
 
-  describe('actions', () => {
-    it('records every change as an action, in order', () => {
-      const m = createModel();
-      m.addStroke(stroke('a'));
-      m.removeStrokes(['a']);
-      m.addStroke(stroke('b'));
-      m.clear();
-      expect(m.actions().map((a) => a.type)).toEqual(['addStroke', 'removeStrokes', 'addStroke', 'clear']);
-    });
-
-    it('lists only the applied actions, not the ones waiting to be redone', () => {
-      const m = createModel();
-      m.addStroke(stroke('a'));
-      m.addStroke(stroke('b'));
-      m.undo();
-      expect(m.actions()).toHaveLength(1);
-    });
-  });
-
   describe('subscribe', () => {
     it('reports an added stroke on its own, so it can be drawn without a full redraw', () => {
       const m = createModel();
@@ -245,7 +226,16 @@ describe('model', () => {
       expect(fn).toHaveBeenCalledWith({ type: 'add', stroke: stroke('a') });
     });
 
-    it('reports every other change as a reset', () => {
+    it('stops reporting history after unsubscribing too', () => {
+      const m = createModel();
+      const fn = vi.fn();
+      m.subscribe(fn)();
+      m.addStroke(stroke('a'));
+      m.undo();
+      expect(fn).not.toHaveBeenCalled();
+    });
+
+    it('reports removals, clears and undo as a reset; redo of a last stroke as an add', () => {
       const m = createModel();
       const fn = vi.fn();
       m.addStroke(stroke('a'));
@@ -255,7 +245,17 @@ describe('model', () => {
       m.redo();
       m.removeStrokes(['a']);
       m.clear();
-      expect(fn.mock.calls).toEqual([[{ type: 'reset' }], [{ type: 'reset' }], [{ type: 'reset' }], [{ type: 'reset' }]]);
+      const changes = fn.mock.calls.map(([c]) => c).filter((c) => c.type !== 'history');
+      expect(changes).toEqual([{ type: 'reset' }, { type: 'add', stroke: stroke('b') }, { type: 'reset' }, { type: 'reset' }]);
+    });
+
+    it('reports undo and redo becoming available, so buttons can update', () => {
+      const m = createModel();
+      const fn = vi.fn();
+      m.subscribe(fn);
+      m.addStroke(stroke('a'));
+      expect(fn).toHaveBeenCalledWith({ type: 'history' });
+      expect(m.canUndo()).toBe(true);
     });
 
     it('stays quiet when nothing changed', () => {

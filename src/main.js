@@ -1,7 +1,7 @@
 // Wires the whiteboard together.
 
 import { createModel } from './model.js';
-import { createCamera, fitView, zoomAt } from './coords.js';
+import { createCamera, fitView, zoomAt, screenToBoard } from './coords.js';
 import { strokeBounds } from './geometry.js';
 import { createSettings } from './settings.js';
 import { createRenderer } from './renderer.js';
@@ -9,14 +9,20 @@ import { createInput } from './input.js';
 import { createToolbar } from './toolbar.js';
 import { createShortcuts } from './shortcuts.js';
 import { getLocalStorage, loadBoard, createAutosave } from './storage.js';
+import { joinRoom } from './collab.js';
+import { createPresenceView } from './presence.js';
 import { readBoardFile, exportPng } from './io.js';
+import { newRoomId, readRoom, roomUrl, syncUrl } from './room.js';
 
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
-// ---------- Board, restored from the last visit ----------
+// ---------- Board ----------
+// Alone (no ?room= in the address), the board is saved in localStorage.
+// In a room, it is shared through the sync server and cached in IndexedDB.
 
+let roomId = readRoom(location.href);
 const storage = getLocalStorage();
-const saved = loadBoard(storage);
+const saved = roomId ? { status: 'room', strokes: [], skipped: 0 } : loadBoard(storage);
 const model = createModel({ strokes: saved.strokes });
 const settings = createSettings();
 const camera = createCamera();
@@ -25,13 +31,17 @@ const canvas = document.getElementById('board');
 
 let renderer = null;
 let toolbar = null;
+let room = null;       // { connection, presence } once in a room
 
 const input = createInput({
   canvas,
   model,
   settings,
   camera,
-  onChange: () => renderer.requestRender(),
+  onChange: () => {
+    renderer.requestRender();
+    room?.presence.setLive(input.current());
+  },
   onStart: () => toolbar.hideTip(),
 });
 
@@ -40,7 +50,11 @@ renderer = createRenderer({
   canvas,
   model,
   camera,
-  getLive: input.current,
+  getLive: () => {
+    const others = room ? room.presence.liveStrokes() : [];
+    const own = input.current();
+    return own ? [...others, own] : others;
+  },
 });
 
 // ---------- View ----------
@@ -81,15 +95,91 @@ toolbar = createToolbar({
 });
 createShortcuts({ settings, undo, redo, fit, resetZoom });
 
-// ---------- Saving in this browser ----------
+// ---------- Saving in this browser (when alone) ----------
 
-const autosave = createAutosave({
-  model,
-  storage,
-  onError: () => toolbar.notify('This browser could not save the board. It may be out of space.', 5000),
+let autosave = null;
+if (!roomId) {
+  autosave = createAutosave({
+    model,
+    storage,
+    onError: () => toolbar.notify('This browser could not save the board. It may be out of space.', 5000),
+  });
+}
+const flush = () => autosave?.flush();
+window.addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+
+// ---------- Rooms ----------
+
+const shareBtn = document.getElementById('shareBtn');
+const people = document.getElementById('people');
+
+function enterRoom(id) {
+  roomId = id;
+  const connection = joinRoom({
+    doc: model.doc,
+    roomId: id,
+    serverUrl: syncUrl(location.href),
+    onState: (s) => room?.presence.setConnection(s),
+    onRefused: () => toolbar.notify('The server stopped syncing this board. Reload the page to try again.', 8000),
+  });
+  people.hidden = false;
+  const presence = createPresenceView({
+    awareness: connection.awareness,
+    camera,
+    root: people,
+    cursorLayer: document.getElementById('cursors'),
+    onLiveChange: () => renderer.requestRender(),
+  });
+  room = { connection, presence };
+  presence.setConnection('connecting');
+  shareBtn.querySelector('span').textContent = 'Invite';
+  shareBtn.setAttribute('aria-label', 'Copy invite link');
+}
+
+// The finished stroke replaces the live one: tell the others it is done.
+model.subscribe(() => room?.presence.setLive(input.current()));
+
+// Where this person's pointer is, for the others' cursors.
+canvas.addEventListener('pointermove', (e) => {
+  room?.presence.setCursor(screenToBoard(camera.get(), { x: e.clientX, y: e.clientY }));
 });
-window.addEventListener('pagehide', autosave.flush);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave.flush(); });
+canvas.addEventListener('pointerleave', () => room?.presence.setCursor(null));
+
+async function copyInvite() {
+  const link = location.href;
+  try {
+    await navigator.clipboard.writeText(link);
+    toolbar.notify('Invite link copied. Anyone with the link can draw on this board.', 4000);
+  } catch {
+    toolbar.notify('Copy the address from the address bar to invite people.', 5000);
+  }
+}
+
+shareBtn.addEventListener('mousedown', (e) => e.preventDefault());
+shareBtn.addEventListener('click', () => {
+  if (!roomId) {
+    // Share this board: it moves into a new room, strokes and all.
+    const id = newRoomId();
+    history.replaceState(history.state, '', roomUrl(location.href, id));
+    autosave?.flush();
+    autosave?.dispose();
+    autosave = null;
+    enterRoom(id);
+  }
+  copyInvite();
+});
+
+if (roomId) {
+  enterRoom(roomId);
+} else {
+  // Sharing needs the sync server. Where the app is hosted without one (a
+  // static host, a preview frame), hide the button instead of failing later.
+  shareBtn.hidden = true;
+  fetch(new URL('/healthz', location.href), { cache: 'no-store' })
+    .then((r) => { if (r.ok) shareBtn.hidden = false; })
+    .catch(() => {});
+}
 
 if (saved.status === 'corrupt') {
   toolbar.notify('The saved board could not be read, so this is a fresh one. A copy of it was kept.', 6000);
@@ -102,4 +192,6 @@ window.whiteboard = {
   toJSON: () => JSON.stringify(model.strokes()),
   model,
   camera,
+  get room() { return roomId; },
+  get peers() { return room ? room.presence.peerCount() : 0; },
 };
