@@ -11,11 +11,17 @@ export const LIMITS = {
   maxPointsPerStroke: 10000,
   maxStrokes: 20000,
   maxCoord: 1e6,            // |x| and |y| in board units
+  maxText: 2000,            // characters in a text box or sticky note
 };
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const TOOLS = new Set(['pen', 'eraser']);
+// What each kind of element is made of. Freehand strokes are a list of
+// points; shapes and notes are the two corners they were dragged between;
+// text sits at one point. Only text and notes carry text.
+const SHAPES = { pen: 'path', eraser: 'path', rect: 2, ellipse: 2, line: 2, arrow: 2, note: 2, text: 1 };
+export const TOOLS = new Set(Object.keys(SHAPES));
+export const hasText = (tool) => tool === 'text' || tool === 'note';
 
 const isCoord = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= LIMITS.maxCoord;
 
@@ -25,17 +31,27 @@ function cleanStroke(raw) {
   const { color, width, tool, points } = raw;
   if (typeof color !== 'string' || !HEX.test(color)) return null;
   if (typeof width !== 'number' || !Number.isFinite(width) || width < LIMITS.minWidth || width > LIMITS.maxWidth) return null;
-  if (!TOOLS.has(tool)) return null;
+  if (!Object.hasOwn(SHAPES, tool)) return null;
   if (!Array.isArray(points) || points.length < 1 || points.length > LIMITS.maxPointsPerStroke) return null;
+  if (SHAPES[tool] !== 'path' && points.length !== SHAPES[tool]) return null;
+  let text;
+  if (hasText(tool)) {
+    text = raw.text;
+    if (typeof text !== 'string' || text.length > LIMITS.maxText || (tool === 'text' && !text.trim())) return null;
+  } else if (raw.text !== undefined) {
+    return null;
+  }
   const clean = [];
   for (const p of points) {
     if (!p || typeof p !== 'object' || !isCoord(p.x) || !isCoord(p.y)) return null;
     clean.push({ x: p.x, y: p.y });
   }
-  return { id: raw.id, points: clean, color, width, tool };
+  const out = { id: raw.id, points: clean, color, width, tool };
+  if (text !== undefined) out.text = text;
+  return out;
 }
 
-const STROKE_KEYS = new Set(['id', 'points', 'color', 'width', 'tool']);
+const STROKE_KEYS = new Set(['id', 'points', 'color', 'width', 'tool', 'text']);
 
 /**
  * Strict check for a stroke from someone else: it must be exactly what the app

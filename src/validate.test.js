@@ -125,3 +125,41 @@ describe('isValidStroke (strict, for strokes from other people)', () => {
     expect(isValidStroke(s({ points: [{ x: 1, y: 2, z: 3 }] }))).toBe(false);
   });
 });
+
+describe('shapes, text and sticky notes', () => {
+  const base = { id: 'el1', color: '#37352F', width: 4 };
+  const two = [{ x: 0, y: 0 }, { x: 10, y: 20 }];
+
+  it('accepts each kind of element in its own shape', () => {
+    const ok = [
+      { ...base, tool: 'rect', points: two },
+      { ...base, tool: 'ellipse', points: two },
+      { ...base, tool: 'line', points: two },
+      { ...base, tool: 'arrow', points: two },
+      { ...base, tool: 'text', points: [{ x: 1, y: 1 }], text: 'Hello\nworld' },
+      { ...base, tool: 'note', points: two, text: '' },
+    ];
+    for (const el of ok) {
+      expect(isValidStroke(el), el.tool).toBe(true);
+      expect(parseBoard([el]).strokes).toEqual([el]);
+    }
+  });
+
+  it('rejects elements with the wrong number of points', () => {
+    expect(isValidStroke({ ...base, tool: 'rect', points: [{ x: 0, y: 0 }] })).toBe(false);
+    expect(isValidStroke({ ...base, tool: 'arrow', points: [...two, { x: 1, y: 1 }] })).toBe(false);
+    expect(isValidStroke({ ...base, tool: 'text', points: two, text: 'a' })).toBe(false);
+  });
+
+  it('only text and notes carry text, and not too much of it', () => {
+    expect(isValidStroke({ ...base, tool: 'pen', points: two, text: 'x' })).toBe(false);
+    expect(isValidStroke({ ...base, tool: 'text', points: [{ x: 0, y: 0 }] })).toBe(false);
+    expect(isValidStroke({ ...base, tool: 'text', points: [{ x: 0, y: 0 }], text: '   ' })).toBe(false);
+    expect(isValidStroke({ ...base, tool: 'note', points: two, text: 7 })).toBe(false);
+    expect(isValidStroke({ ...base, tool: 'note', points: two, text: 'x'.repeat(2001) })).toBe(false);
+  });
+
+  it('does not accept inherited names as tools', () => {
+    expect(isValidStroke({ ...base, tool: 'toString', points: two })).toBe(false);
+  });
+});

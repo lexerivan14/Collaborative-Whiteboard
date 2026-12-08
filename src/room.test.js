@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ROOM_ID, newRoomId, readRoom, roomUrl, syncUrl } from './room.js';
+import { ROOM_ID, newRoomId, readRoom, roomUrl, syncUrl, viewIdFor, readView, viewUrl } from './room.js';
 
 describe('room links', () => {
   it('makes random room ids the server accepts', () => {
@@ -23,5 +23,23 @@ describe('room links', () => {
   it('connects to the sync server on the same host, secure when the page is', () => {
     expect(syncUrl('https://wb.example/app/?room=abcdef')).toBe('wss://wb.example/yjs');
     expect(syncUrl('http://localhost:5173/')).toBe('ws://localhost:5173/yjs');
+  });
+});
+
+describe('view-only links', () => {
+  it('derive a fixed view id from the room id that does not reveal it', () => {
+    const v = viewIdFor('abcdef123456');
+    expect(v).toBe(viewIdFor('abcdef123456'));
+    expect(v).not.toBe(viewIdFor('abcdef123457'));
+    expect(v).not.toContain('abcdef');
+    expect(ROOM_ID.test(v)).toBe(true);
+  });
+
+  it('build and read ?view= links, without the room id', () => {
+    const link = viewUrl('https://wb.example/?room=abcdef123456', 'VIEWid_123');
+    expect(link).toBe('https://wb.example/?view=VIEWid_123');
+    expect(readView(link)).toBe('VIEWid_123');
+    expect(readRoom(link)).toBe(null);
+    expect(readView('https://wb.example/?view=bad%20id')).toBe(null);
   });
 });

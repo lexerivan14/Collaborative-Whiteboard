@@ -19,6 +19,7 @@ import * as decoding from 'lib0/decoding';
 import { checkUpdate } from './check-update.js';
 import { LIMITS } from '../src/validate.js';
 import { STROKES } from '../src/model.js';
+import { viewIdFor } from '../src/room.js';
 
 const MSG_SYNC = 0;
 const MSG_AWARENESS = 1;
@@ -29,6 +30,7 @@ export const ROOM_ID = /^[A-Za-z0-9_-]{6,64}$/;
 /** Close codes. 4400-4499 tell the y-websocket client not to reconnect. */
 const CLOSE_INVALID = 4400;
 const CLOSE_RATE = 1008;
+const CLOSE_NOT_FOUND = 4404;
 
 export const DEFAULT_LIMITS = {
   maxPayload: 8 * 1024 * 1024,  // bytes per WebSocket message
@@ -59,6 +61,13 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
   /** @type {Map<string, ReturnType<typeof openRoom>>} */
   const rooms = new Map();
   const connsPerIp = new Map();
+  /** view id -> room id, for every room that has been saved or opened */
+  const views = new Map();
+  const addView = (id) => views.set(viewIdFor(id), id);
+  for (const f of fs.readdirSync(roomDir)) {
+    const id = f.endsWith('.yjs') ? f.slice(0, -4) : null;
+    if (id && ROOM_ID.test(id)) addView(id);
+  }
 
   // ---- rooms ----------------------------------------------------------------
 
@@ -132,7 +141,7 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
 
   function getRoom(id) {
     let room = rooms.get(id);
-    if (!room) { room = openRoom(id); rooms.set(id, room); }
+    if (!room) { room = openRoom(id); rooms.set(id, room); addView(id); }
     return room;
   }
 
@@ -172,6 +181,7 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
         send(conn, encoding.toUint8Array(enc));
       } else if (sub === syncProtocol.messageYjsSyncStep2 || sub === syncProtocol.messageYjsUpdate) {
         const update = decoding.readVarUint8Array(decoder);
+        if (conn.readOnly) return;          // view-only: never changes the board
         const verdict = checkUpdate(update, {
           count: room.strokeCount(),
           maxStrokes: L.maxStrokes,
@@ -204,8 +214,9 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: L.maxPayload, perMessageDeflate: false });
 
-  wss.on('connection', (conn, req, roomId, ip) => {
+  wss.on('connection', (conn, req, roomId, ip, readOnly) => {
     const room = getRoom(roomId);
+    conn.readOnly = readOnly;
     room.conns.set(conn, new Set());
     conn.isAlive = true;
     conn.on('pong', () => { conn.isAlive = true; });
@@ -296,13 +307,19 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
       socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     };
     const url = new URL(req.url, 'http://localhost');
-    const match = /^\/yjs\/([^/]*)$/.exec(url.pathname);
-    if (!match || !ROOM_ID.test(match[1])) return refuse(400, 'Bad Request');
+    const match = /^\/yjs\/(view\/)?([^/]*)$/.exec(url.pathname);
+    if (!match || !ROOM_ID.test(match[2])) return refuse(400, 'Bad Request');
+    const readOnly = Boolean(match[1]);
+    const roomId = readOnly ? views.get(match[2]) : match[2];
+    if (!roomId) {
+      // Accept, then close with a 44xx code, so the client stops retrying and can say why.
+      return wss.handleUpgrade(req, socket, head, (conn) => conn.close(CLOSE_NOT_FOUND, 'unknown board'));
+    }
     const ip = clientIp(req);
     const count = connsPerIp.get(ip) || 0;
     if (count >= L.maxConnsPerIp) return refuse(429, 'Too Many Requests');
     connsPerIp.set(ip, count + 1);
-    wss.handleUpgrade(req, socket, head, (conn) => wss.emit('connection', conn, req, match[1], ip));
+    wss.handleUpgrade(req, socket, head, (conn) => wss.emit('connection', conn, req, roomId, ip, readOnly));
   });
 
   async function close() {
