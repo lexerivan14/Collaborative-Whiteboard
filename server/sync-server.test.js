@@ -8,6 +8,7 @@ import { createSyncServer } from './sync-server.js';
 import { createModel } from '../src/model.js';
 import { viewIdFor } from '../src/room.js';
 import net from 'node:net';
+import { spawnSync } from 'node:child_process';
 import * as encoding from 'lib0/encoding';
 import * as syncProtocol from 'y-protocols/sync';
 import * as awarenessProtocol from 'y-protocols/awareness';
@@ -292,6 +293,26 @@ describe('security', () => {
     const { ws, closed } = await rawSocket('room-size');
     ws.send(new Uint8Array(3 * 1024 * 1024));
     expect(await closed).toBe(1009);
+  });
+
+  it('keeps running after a frame that is too large', () => {
+    // ws reports such frames as an 'error' on the connection; an error
+    // nobody listens to would end the process.
+    const script = `
+      import { createSyncServer } from ${JSON.stringify(new URL('./sync-server.js', import.meta.url).href)};
+      import WebSocket from 'ws';
+      import fs from 'node:fs';
+      import os from 'node:os';
+      import path from 'node:path';
+      const app = createSyncServer({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'wb-')), log: { log() {}, error() {} } });
+      await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+      const ws = new WebSocket('ws://127.0.0.1:' + app.server.address().port + '/yjs/abcdefghijklmnop');
+      ws.on('open', () => ws.send(new Uint8Array(3 * 1024 * 1024)));
+      ws.on('close', (code) => setTimeout(async () => { console.log('alive ' + code); await app.close(); process.exit(0); }, 200));
+    `;
+    const out = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: process.cwd(), encoding: 'utf8', timeout: 15000 });
+    expect(out.stdout).toContain('alive 1009');
+    expect(out.status).toBe(0);
   });
 
   it('does not let one person change or remove another\'s presence', async () => {
