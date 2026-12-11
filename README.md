@@ -63,9 +63,10 @@ fly deploy
 
 The board is then at `https://<app>.fly.dev`.
 
-**Render** (`render.yaml`): New → Blueprint, choose this repository. The disk
-needs a paid plan; on the free plan delete the `disk` block, and boards are
-lost whenever the service restarts.
+**Render** (`render.yaml`): New → Blueprint, choose this repository. It uses
+the free plan: no card needed, but boards are lost whenever the service
+restarts or redeploys, and it sleeps after ~15 minutes without visitors. To
+keep boards, follow the note at the top of `render.yaml` (paid plan + disk).
 
 **Your own server (VPS)** with Docker:
 

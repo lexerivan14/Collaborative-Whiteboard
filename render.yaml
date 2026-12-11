@@ -1,18 +1,19 @@
-# Render Blueprint: New > Blueprint, pick this repo.
-# The disk needs a paid plan; on the free plan remove `disk` and boards
-# are lost whenever the service restarts.
+# Render Blueprint (free plan): New > Blueprint, pick this repository and branch.
+# The free plan has no disk: boards are lost whenever the service restarts or
+# redeploys, and it sleeps after ~15 minutes without visitors.
+# To keep boards, switch `plan` to `starter` and add:
+#     disk:
+#       name: whiteboard-data
+#       mountPath: /data
+#       sizeGB: 1
 services:
   - type: web
     name: collaborative-whiteboard
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /healthz
     envVars:
       - key: DATA_DIR
         value: /data
       - key: TRUST_PROXY
         value: "1"
-    disk:
-      name: whiteboard-data
-      mountPath: /data
-      sizeGB: 1
