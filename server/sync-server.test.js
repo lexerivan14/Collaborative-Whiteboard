@@ -13,6 +13,7 @@ import * as encoding from 'lib0/encoding';
 import * as syncProtocol from 'y-protocols/sync';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import { requestPath } from './sync-server.js';
+import WebSocket from 'ws';
 
 const stroke = (id, extra = {}) => ({ id, points: [{ x: 1, y: 2 }], color: '#37352F', width: 4, tool: 'pen', ...extra });
 const quiet = { log() {}, error() {} };
@@ -28,8 +29,8 @@ async function waitFor(cond, ms = 2000) {
 
 let dataDir, staticDir, app, port, clients;
 
-async function start(limits) {
-  app = createSyncServer({ dataDir, staticDir, log: quiet, limits });
+async function start(limits, extra = {}) {
+  app = createSyncServer({ dataDir, staticDir, log: quiet, limits, ...extra });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   port = app.server.address().port;
 }
@@ -349,6 +350,33 @@ describe('security', () => {
     await waitFor(() => [...a.provider.awareness.getStates().values()].some((s) => s.user?.name === 'Viewer'));
     const viewer = [...a.provider.awareness.getStates().values()].find((s) => s.user?.name === 'Viewer');
     expect(viewer.live).toBe(null);
+  });
+
+  it('behind a proxy, counts addresses by the header the proxy sets, not a forged X-Forwarded-For', async () => {
+    await app.close();
+    await start({ maxConnsPerIp: 1 }, { trustProxy: 'cf-connecting-ip' });
+    const open = (headers) => new Promise((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/yjs/proxy-room`, { headers });
+      ws.on('open', () => resolve({ ok: true, ws }));
+      ws.on('unexpected-response', (req, res) => resolve({ ok: false, status: res.statusCode }));
+      ws.on('error', () => {});
+    });
+    const sockets = [];
+    try {
+      const a = await open({ 'cf-connecting-ip': '203.0.113.1', 'x-forwarded-for': '198.51.100.1' });
+      expect(a.ok).toBe(true); sockets.push(a.ws);
+      // Same visitor, a made-up X-Forwarded-For: still the same address.
+      const forged = await open({ 'cf-connecting-ip': '203.0.113.1', 'x-forwarded-for': '198.51.100.2' });
+      expect(forged).toEqual({ ok: false, status: 429 });
+      // Another visitor gets in.
+      const b = await open({ 'cf-connecting-ip': '203.0.113.2', 'x-forwarded-for': '198.51.100.1' });
+      expect(b.ok).toBe(true); sockets.push(b.ws);
+      // Without the header, X-Forwarded-For is the fallback.
+      const c = await open({ 'x-forwarded-for': '198.51.100.9' });
+      expect(c.ok).toBe(true); sockets.push(c.ws);
+    } finally {
+      for (const ws of sockets) ws.terminate();
+    }
   });
 
   it('limits how many new rooms one address can start, and rooms in total', async () => {

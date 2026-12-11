@@ -42,9 +42,12 @@ For development, run `npm run dev:server` and `npm run dev` side by side; the
 Vite dev server forwards `/yjs` to the sync server. `npm test` runs the tests.
 
 Server settings (environment variables): `PORT` (1234), `HOST` (0.0.0.0),
-`DATA_DIR` (./data, where rooms are saved), `TRUST_PROXY=1` behind a reverse
-proxy. Without the server (a static host) the app still works for one person,
-saving in the browser; the Share button is hidden.
+`DATA_DIR` (./data, where rooms are saved), `TRUST_PROXY` behind a reverse
+proxy: `1` reads the client address from `X-Forwarded-For`, or name a header
+the proxy sets and visitors cannot (`fly-client-ip` on Fly.io,
+`cf-connecting-ip` behind Cloudflare, as on Render). Without the server (a
+static host) the app still works for one person, saving in the browser; the
+Share button is hidden.
 
 ## Put it online
 

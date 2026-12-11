@@ -15,5 +15,7 @@ services:
     envVars:
       - key: DATA_DIR
         value: /data
+      # Render sits behind Cloudflare, which sets CF-Connecting-IP itself;
+      # X-Forwarded-For there can carry a client-written first entry.
       - key: TRUST_PROXY
-        value: "1"
+        value: cf-connecting-ip
