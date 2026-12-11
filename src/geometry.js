@@ -57,7 +57,8 @@ export function strokeBounds(strokes) {
   return minX === Infinity ? null : { minX, minY, maxX, maxY };
 }
 
-function segmentDistance(p, a, b) {
+/** Distance from point p to the segment a-b. */
+export function segmentDistance(p, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
   const t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
@@ -70,6 +71,38 @@ function polylineDistance(p, pts, closed = false) {
   for (let i = 1; i < pts.length; i++) d = Math.min(d, segmentDistance(p, pts[i - 1], pts[i]));
   if (closed) d = Math.min(d, segmentDistance(p, pts[pts.length - 1], pts[0]));
   return d;
+}
+
+/**
+ * The same path with points added so that no two neighbours are more than
+ * step apart (the eraser tests points, so a long straight run needs some).
+ */
+export function densify(points, step) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const n = Math.min(1000, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+    for (let k = 1; k < n; k++) out.push({ x: a.x + (b.x - a.x) * (k / n), y: a.y + (b.y - a.y) * (k / n) });
+    out.push(b);
+  }
+  return out;
+}
+
+/**
+ * The runs of points that keep[i] marks as kept, each at least two points long
+ * and at most max (longer runs are cut into pieces that share an end point).
+ * @param {{x:number, y:number}[]} points @param {boolean[]} keep @param {number} max
+ */
+export function keptRuns(points, keep, max) {
+  const runs = [];
+  let run = [];
+  const flush = () => {
+    for (let i = 0; i + 1 < run.length; i += max - 1) runs.push(run.slice(i, i + max));
+    run = [];
+  };
+  points.forEach((p, i) => { if (keep[i]) run.push(p); else flush(); });
+  flush();
+  return runs;
 }
 
 /** Points around an ellipse drawn in the box between two corners. */

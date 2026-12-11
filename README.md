@@ -8,7 +8,7 @@ A whiteboard you can draw on alone or together in real time.
 |---|---|---|
 | Select | V | Click or drag a box to select; Shift adds. Drag to move, drag a corner to resize (Shift keeps proportions), double-click edits text |
 | Pen | P | Freehand |
-| Eraser | E | Removes whole strokes, shapes, text and notes it touches |
+| Eraser | E | Rubs out the parts of pen drawings it passes over; removes whole shapes, text and notes it touches |
 | Shapes | R O A L | Rectangle, ellipse, arrow, line |
 | Text | T | Click to type; Enter finishes, Shift+Enter for a new line |
 | Sticky note | N | Click to place, then type; the text shrinks to fit |

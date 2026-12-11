@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { strokeBounds } from './geometry.js';
+import { strokeBounds, densify, keptRuns } from './geometry.js';
 
 const s = (points, width = 4, tool = 'pen') => ({ id: 'x', points, color: '#37352F', width, tool });
 
@@ -144,5 +144,21 @@ describe('resizing', () => {
     expect(fontSize(big.width)).toBeCloseTo(fontSize(4) * 2);
     const tiny = scaleElement(text, box, { minX: 0, minY: 0, maxX: 1, maxY: 1 });
     expect(tiny.width).toBe(1);
+  });
+});
+
+describe('densify and keptRuns', () => {
+  it('adds points so no gap is longer than the step', () => {
+    const pts = densify([{ x: 0, y: 0 }, { x: 10, y: 0 }], 2);
+    expect(pts).toHaveLength(6);
+    expect(pts.at(-1)).toEqual({ x: 10, y: 0 });
+  });
+
+  it('splits at removed points, drops single points, and caps run length', () => {
+    const pts = Array.from({ length: 8 }, (_, x) => ({ x, y: 0 }));
+    expect(keptRuns(pts, [1, 1, 1, 0, 1, 0, 1, 1].map(Boolean), 100).map((r) => r.map((p) => p.x)))
+      .toEqual([[0, 1, 2], [6, 7]]);
+    const long = keptRuns(pts, pts.map(() => true), 3).map((r) => r.map((p) => p.x));
+    expect(long).toEqual([[0, 1, 2], [2, 3, 4], [4, 5, 6], [6, 7]]);
   });
 });

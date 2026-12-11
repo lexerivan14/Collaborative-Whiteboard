@@ -290,7 +290,7 @@ export function createRenderer({ gridCanvas, canvas, model, camera, getLive, get
       }
       clearAll(ctx);
       ctx.drawImage(committed, 0, 0);
-      const live = [...o.moved, ...getLive()];
+      const live = [...o.moved, ...(o.pieces ?? []), ...getLive()];
       if (live.length) {
         toBoard(ctx);
         for (const s of live) drawStroke(ctx, s);

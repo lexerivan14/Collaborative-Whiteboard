@@ -66,27 +66,81 @@ describe('shapes', () => {
   });
 });
 
-describe('eraser (whole elements)', () => {
-  it('removes every element it touches, as one undo step', () => {
-    const { model, tools, drag } = setup('eraser');
+describe('eraser', () => {
+  const ids = (model) => model.strokes().map((s) => s.id);
+  const rect = (id, a, b) => ({ id, tool: 'rect', points: [a, b], color: '#37352F', width: 4 });
+
+  it('rubs out only the part of a pen stroke it passes over', () => {
+    const { model, tools } = setup('eraser');
     model.addStroke(pen('a', [P(0, 0), P(100, 0)]));
-    model.addStroke(pen('b', [P(0, 50), P(100, 50)]));
-    model.addStroke(pen('c', [P(0, 200), P(100, 200)]));
-    tools.down(P(50, -20));
-    tools.move([P(50, 60)]);            // one fast move crosses a and b
-    expect([...tools.overlay().fade].sort()).toEqual(['a', 'b']);
-    expect(model.strokes()).toHaveLength(3);     // nothing is removed until the eraser lifts
-    tools.up(P(50, 60));
-    expect(model.strokes().map((s) => s.id)).toEqual(['c']);
-    model.undo();
-    expect(model.strokes().map((s) => s.id)).toEqual(['a', 'b', 'c']);
+    tools.down(P(50, -30));
+    tools.move([P(50, 30)]);
+    expect(ids(model)).toEqual(['a']);                    // nothing changes until the eraser lifts
+    expect([...tools.overlay().hide]).toEqual(['a']);     // ...but the preview shows the gap
+    expect(tools.overlay().pieces).toHaveLength(2);
+    tools.up(P(50, 30));
+    const left = model.strokes();
+    expect(left).toHaveLength(2);
+    for (const s of left) expect(s).toMatchObject({ tool: 'pen', color: '#37352F', width: 4 });
+    const [l, r] = left.map((s) => s.points);
+    expect(l[0]).toEqual(P(0, 0));
+    expect(r.at(-1)).toEqual(P(100, 0));
+    expect(Math.max(...l.map((p) => p.x))).toBeLessThan(40);   // eraser reach 10 + half width 2
+    expect(Math.min(...r.map((p) => p.x))).toBeGreaterThan(60);
+    expect(tools.overlay().pieces).toEqual([]);
   });
 
-  it('a tap removes just the element under it', () => {
+  it('erasing is one undo step that brings the whole stroke back', () => {
     const { model, drag } = setup('eraser');
     model.addStroke(pen('a', [P(0, 0), P(100, 0)]));
-    drag([P(50, 2)]);
+    model.addStroke(pen('b', [P(0, 50), P(100, 50)]));
+    drag([P(50, -30), P(50, 80)]);
+    expect(model.strokes()).toHaveLength(4);
+    model.undo();
+    expect(ids(model)).toEqual(['a', 'b']);
+  });
+
+  it('keeps the pieces where the stroke was in the stacking order', () => {
+    const { model, drag } = setup('eraser');
+    model.addStroke(pen('a', [P(0, 0), P(100, 0)]));
+    model.addStroke(pen('top', [P(0, 500), P(100, 500)]));
+    drag([P(50, -30), P(50, 30)]);
+    expect(ids(model).at(-1)).toBe('top');
+  });
+
+  it('removes a stroke it covers completely, and a tap on a short stroke', () => {
+    const { model, drag } = setup('eraser');
+    model.addStroke(pen('a', [P(0, 0), P(100, 0)]));
+    drag([P(-20, 0), P(120, 0)]);
     expect(model.strokes()).toHaveLength(0);
+    model.addStroke(pen('dot', [P(5, 5)]));
+    drag([P(6, 6)]);
+    expect(model.strokes()).toHaveLength(0);
+  });
+
+  it('cuts long straight segments too', () => {
+    const { model, drag } = setup('eraser');
+    model.addStroke(pen('a', [P(0, 0), P(1000, 0)]));      // only two points
+    drag([P(500, -30), P(500, 30)]);
+    expect(model.strokes()).toHaveLength(2);
+  });
+
+  it('still removes shapes, text and notes whole', () => {
+    const { model, tools, drag } = setup('eraser');
+    model.addStroke(rect('r', P(0, 0), P(100, 100)));
+    model.addStroke(pen('c', [P(0, 300), P(100, 300)]));
+    tools.down(P(50, -20));
+    tools.move([P(50, 20)]);
+    expect([...tools.overlay().fade]).toEqual(['r']);
+    tools.up(P(50, 20));
+    expect(ids(model)).toEqual(['c']);
+  });
+
+  it('does not touch strokes it passes near but not over', () => {
+    const { model, drag } = setup('eraser');
+    model.addStroke(pen('a', [P(0, 0), P(100, 0)]));
+    drag([P(0, 40), P(100, 40)]);
+    expect(ids(model)).toEqual(['a']);
   });
 });
 

@@ -136,6 +136,29 @@ export function createModel({ strokes = [], title = '', doc = new Y.Doc() } = {}
     },
 
     /**
+     * Swaps each listed element for the strokes given for it (none removes it),
+     * in its place in the stacking order, as one undo step (used by the
+     * eraser, which splits pen strokes). Ids no longer on the board are skipped.
+     * @param {Map<string, Stroke[]>} replacements @returns {boolean} whether anything changed
+     */
+    spliceStrokes(replacements) {
+      for (const list of replacements.values()) list.forEach(checkStroke);
+      const at = [];
+      current().forEach((s, i) => { if (replacements.has(s.id)) at.push(i); });
+      if (!at.length) return false;
+      const items = current();
+      change(() => {
+        for (let k = at.length - 1; k >= 0; k--) {
+          const i = at[k];
+          const pieces = replacements.get(items[i].id);
+          list.delete(i, 1);
+          if (pieces.length) list.insert(i, pieces.map(copyStroke));
+        }
+      });
+      return true;
+    },
+
+    /**
      * Swaps elements for new versions with the same ids, in place, as one
      * undo step (used to move elements and edit text).
      * @param {Stroke[]} updated @returns {boolean} whether anything changed
