@@ -1,10 +1,8 @@
 # Collaborative Whiteboard
 
-lexerivan14.github.io/Collaborative-Whiteboard
+**Try it: [lexerivan14.github.io/Collaborative-Whiteboard](https://lexerivan14.github.io/Collaborative-Whiteboard/)**
 
 A whiteboard you can draw on alone or together in real time.
-
-**Try it: [lexerivan14.github.io/Collaborative-Whiteboard](https://lexerivan14.github.io/Collaborative-Whiteboard/)**
 
 ## Use it
 
