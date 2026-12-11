@@ -108,7 +108,11 @@ const TYPES = {
 
 /**
  * @param {{dataDir: string, staticDir?: string, log?: {log: Function, error: Function},
- *          limits?: Partial<typeof DEFAULT_LIMITS>, trustProxy?: boolean}} opts
+ *          limits?: Partial<typeof DEFAULT_LIMITS>, trustProxy?: boolean|string}} opts
+ *   trustProxy: true behind a proxy that sets X-Forwarded-For (its first entry
+ *   is taken as the client); or the name of a header the proxy sets and the
+ *   client cannot (e.g. 'cf-connecting-ip', 'fly-client-ip'), which is used
+ *   when present, with X-Forwarded-For as the fallback.
  */
 export function createSyncServer({ dataDir, staticDir, log = console, limits = {}, trustProxy = false }) {
   const L = { ...DEFAULT_LIMITS, ...limits };
@@ -355,7 +359,13 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
 
   // ---- HTTP -----------------------------------------------------------------
 
-  const clientIp = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
+  const ipHeader = typeof trustProxy === 'string' ? trustProxy.toLowerCase() : null;
+  const firstOf = (value) => (typeof value === 'string' ? value.split(',')[0].trim() : '');
+  // X-Forwarded-For's first entry can be written by the client itself; a header
+  // the proxy always overwrites cannot, so it wins when there is one.
+  const clientIp = (req) => (trustProxy
+    && ((ipHeader && firstOf(req.headers[ipHeader])) || firstOf(req.headers['x-forwarded-for'])))
+    || req.socket.remoteAddress;
 
   function plain(res, status, text, extra = {}) {
     if (res.headersSent) return res.destroy();
