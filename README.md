@@ -84,6 +84,15 @@ reverse_proxy 127.0.0.1:1234 }` (it gets a certificate and passes
 WebSockets through). Without Docker: `npm ci && npm run build && npm start`
 under a process manager (systemd, pm2), same proxy.
 
+**GitHub Pages** (`.github/workflows/pages.yml`) can only host the page, not
+the sync server, so run the server on one of the hosts above and point the
+page at it. In the repository's Settings: Pages → Source: **GitHub Actions**;
+Secrets and variables → Actions → Variables → add `SYNC_SERVER` with the
+server's address (e.g. `https://collaborative-whiteboard-xxxx.onrender.com`).
+Every push to `main` then publishes the page at
+`https://<user>.github.io/<repo>/`. Without `SYNC_SERVER` the Pages copy works
+for one person and hides Share.
+
 Whatever the host: serve over HTTPS, set `TRUST_PROXY=1` only when a proxy is
 in front, keep `DATA_DIR` on a disk that survives restarts, and run a single
 instance (rooms live in one process's memory).
