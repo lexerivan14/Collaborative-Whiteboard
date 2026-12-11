@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ROOM_ID, newRoomId, readRoom, roomUrl, syncUrl, viewIdFor, readView, viewUrl } from './room.js';
+import { ROOM_ID, newRoomId, readRoom, roomUrl, syncUrl, healthUrl, viewIdFor, readView, viewUrl } from './room.js';
 
 describe('room links', () => {
   it('makes random room ids the server accepts', () => {
@@ -23,6 +23,15 @@ describe('room links', () => {
   it('connects to the sync server on the same host, secure when the page is', () => {
     expect(syncUrl('https://wb.example/app/?room=abcdef')).toBe('wss://wb.example/yjs');
     expect(syncUrl('http://localhost:5173/')).toBe('ws://localhost:5173/yjs');
+  });
+
+  it('use a named sync server when the page is hosted elsewhere', () => {
+    const page = 'https://someone.github.io/Collaborative-Whiteboard/?room=abcdef';
+    expect(syncUrl(page, 'https://wb.onrender.com')).toBe('wss://wb.onrender.com/yjs');
+    expect(syncUrl(page, 'https://wb.onrender.com/')).toBe('wss://wb.onrender.com/yjs');
+    expect(healthUrl(page, 'https://wb.onrender.com')).toBe('https://wb.onrender.com/healthz');
+    expect(healthUrl(page)).toBe('https://someone.github.io/healthz');
+    expect(syncUrl(page, 'not a url')).toBe('wss://someone.github.io/yjs');
   });
 });
 

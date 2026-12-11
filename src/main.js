@@ -18,7 +18,10 @@ import { joinRoom } from './collab.js';
 import { createPresenceView } from './presence.js';
 import { readBoardFile, exportPng } from './io.js';
 import { newId } from './ids.js';
-import { newRoomId, readRoom, readView, roomUrl, viewUrl, viewIdFor, syncUrl } from './room.js';
+import { newRoomId, readRoom, readView, roomUrl, viewUrl, viewIdFor, syncUrl, healthUrl } from './room.js';
+
+// The sync server, when it is not the host serving this page (set at build time).
+const SYNC_SERVER = import.meta.env?.VITE_SYNC_SERVER || '';
 
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
@@ -244,7 +247,7 @@ function connect({ id, serverUrl, cacheName }) {
 
 function enterRoom(id) {
   roomId = id;
-  connect({ id, serverUrl: syncUrl(location.href) });
+  connect({ id, serverUrl: syncUrl(location.href, SYNC_SERVER) });
   shareBtn.querySelector('span').textContent = 'Invite';
 }
 
@@ -308,7 +311,7 @@ if (viewOnly) {
   canvas.classList.add('view-only');
   document.getElementById('viewBadge').hidden = false;
   shareBtn.hidden = true;
-  connect({ id: viewId, serverUrl: syncUrl(location.href) + '/view', cacheName: 'whiteboard:view:' + viewId });
+  connect({ id: viewId, serverUrl: syncUrl(location.href, SYNC_SERVER) + '/view', cacheName: 'whiteboard:view:' + viewId });
 } else if (roomId) {
   enterRoom(roomId);
 } else {
@@ -316,7 +319,7 @@ if (viewOnly) {
   // static host, a preview frame), hide the button instead of failing later.
   shareBtn.hidden = true;
   if (self.origin !== 'null') {        // sandboxed frames and file:// pages have no server
-    fetch(new URL('/healthz', location.href), { cache: 'no-store' })
+    fetch(healthUrl(location.href, SYNC_SERVER), { cache: 'no-store' })
       .then((r) => { if (r.ok) shareBtn.hidden = false; })
       .catch(() => {});
   }

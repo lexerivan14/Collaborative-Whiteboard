@@ -2,7 +2,9 @@
 // (?room=<id>); anyone with the link can join and draw. A view-only link
 // (?view=<id>) names the room by a one-way hash of its id instead: it shows the
 // board but cannot be turned back into the edit link. The sync server runs on
-// the same host as the page, at /yjs (and /yjs/view for view-only links).
+// the same host as the page, at /yjs (and /yjs/view for view-only links),
+// unless the build names another server (VITE_SYNC_SERVER, e.g. when the page
+// is on GitHub Pages and the server elsewhere).
 
 import { digest } from 'lib0/hash/sha256';
 
@@ -50,8 +52,24 @@ export function roomUrl(href, id) {
   return url.toString();
 }
 
+/** Where the sync server is: the given server address, or the page's own host. */
+function serverBase(href, server) {
+  if (server) {
+    try {
+      const url = new URL(server);
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url;
+    } catch { /* not an address: use the page's host */ }
+  }
+  return new URL(href);
+}
+
 /** The WebSocket address of the sync server for a page address. */
-export function syncUrl(href) {
-  const url = new URL(href);
+export function syncUrl(href, server = '') {
+  const url = serverBase(href, server);
   return (url.protocol === 'https:' ? 'wss://' : 'ws://') + url.host + '/yjs';
+}
+
+/** The sync server's health check, which says whether sharing is possible. */
+export function healthUrl(href, server = '') {
+  return new URL('/healthz', serverBase(href, server)).toString();
 }

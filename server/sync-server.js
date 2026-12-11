@@ -377,7 +377,10 @@ export function createSyncServer({ dataDir, staticDir, log = console, limits = {
     try {
       const pathname = requestPath(req.url);
       if (pathname === null) return plain(res, 400, 'Bad request');
-      if (pathname === '/healthz') return plain(res, 200, 'ok', { 'Cache-Control': 'no-store' });
+      if (pathname === '/healthz') {
+        // Readable from pages on other hosts (e.g. GitHub Pages) that use this server.
+        return plain(res, 200, 'ok', { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') return plain(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
       serveStatic(pathname, req, res);
     } catch (err) {
