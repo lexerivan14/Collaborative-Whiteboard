@@ -3,3 +3,8 @@ dist/
 data/
 
 .vibe-wise/
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
