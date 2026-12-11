@@ -1,0 +1,35 @@
+# Fly.io deployment. Change `app` to a unique name, then:
+#   fly launch --no-deploy --copy-config
+#   fly volumes create whiteboard_data --size 1
+#   fly deploy
+app = "collaborative-whiteboard"
+primary_region = "iad"
+
+[build]
+
+[env]
+  PORT = "1234"
+  DATA_DIR = "/data"
+  TRUST_PROXY = "1"
+
+[[mounts]]
+  source = "whiteboard_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 1234
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

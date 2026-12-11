@@ -1,0 +1,8 @@
+node_modules
+dist
+data
+.git
+.vibe-wise
+.env
+.env.*
+*.test.js

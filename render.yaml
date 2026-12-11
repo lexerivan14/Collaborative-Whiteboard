@@ -1,0 +1,18 @@
+# Render Blueprint: New > Blueprint, pick this repo.
+# The disk needs a paid plan; on the free plan remove `disk` and boards
+# are lost whenever the service restarts.
+services:
+  - type: web
+    name: collaborative-whiteboard
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_PROXY
+        value: "1"
+    disk:
+      name: whiteboard-data
+      mountPath: /data
+      sizeGB: 1

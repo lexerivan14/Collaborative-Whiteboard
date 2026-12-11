@@ -46,6 +46,44 @@ Server settings (environment variables): `PORT` (1234), `HOST` (0.0.0.0),
 proxy. Without the server (a static host) the app still works for one person,
 saving in the browser; the Share button is hidden.
 
+## Put it online
+
+The server is the whole app: one Node process serves the page and the sync
+rooms, and keeps boards in `DATA_DIR`. To let others use it, run it on a host
+with a public HTTPS address, a WebSocket-capable proxy and a persistent disk.
+The `Dockerfile` builds the app and runs the server; boards live in `/data`.
+
+**Fly.io** (`fly.toml`): pick a unique `app` name in the file, then
+
+```bash
+fly launch --no-deploy --copy-config
+fly volumes create whiteboard_data --size 1
+fly deploy
+```
+
+The board is then at `https://<app>.fly.dev`.
+
+**Render** (`render.yaml`): New → Blueprint, choose this repository. The disk
+needs a paid plan; on the free plan delete the `disk` block, and boards are
+lost whenever the service restarts.
+
+**Your own server (VPS)** with Docker:
+
+```bash
+docker build -t whiteboard .
+docker run -d --restart unless-stopped -p 127.0.0.1:1234:1234 \
+  -e TRUST_PROXY=1 -v whiteboard-data:/data whiteboard
+```
+
+Then put HTTPS in front, e.g. Caddy with `whiteboard.example.com {
+reverse_proxy 127.0.0.1:1234 }` (it gets a certificate and passes
+WebSockets through). Without Docker: `npm ci && npm run build && npm start`
+under a process manager (systemd, pm2), same proxy.
+
+Whatever the host: serve over HTTPS, set `TRUST_PROXY=1` only when a proxy is
+in front, keep `DATA_DIR` on a disk that survives restarts, and run a single
+instance (rooms live in one process's memory).
+
 ## How it works
 
 - `src/` is the app: the board is a Yjs document (`model.js`), drawn on a canvas
