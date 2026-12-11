@@ -8,7 +8,7 @@ A whiteboard you can draw on alone or together in real time.
 |---|---|---|
 | Select | V | Click or drag a box to select; Shift adds. Drag to move, drag a corner to resize (Shift keeps proportions), double-click edits text |
 | Pen | P | Freehand |
-| Eraser | E | Removes whole strokes, shapes, text and notes it touches |
+| Eraser | E | Rubs out the parts of pen drawings it passes over; removes whole shapes, text and notes it touches |
 | Shapes | R O A L | Rectangle, ellipse, arrow, line |
 | Text | T | Click to type; Enter finishes, Shift+Enter for a new line |
 | Sticky note | N | Click to place, then type; the text shrinks to fit |
@@ -45,6 +45,45 @@ Server settings (environment variables): `PORT` (1234), `HOST` (0.0.0.0),
 `DATA_DIR` (./data, where rooms are saved), `TRUST_PROXY=1` behind a reverse
 proxy. Without the server (a static host) the app still works for one person,
 saving in the browser; the Share button is hidden.
+
+## Put it online
+
+The server is the whole app: one Node process serves the page and the sync
+rooms, and keeps boards in `DATA_DIR`. To let others use it, run it on a host
+with a public HTTPS address, a WebSocket-capable proxy and a persistent disk.
+The `Dockerfile` builds the app and runs the server; boards live in `/data`.
+
+**Fly.io** (`fly.toml`): pick a unique `app` name in the file, then
+
+```bash
+fly launch --no-deploy --copy-config
+fly volumes create whiteboard_data --size 1
+fly deploy
+```
+
+The board is then at `https://<app>.fly.dev`.
+
+**Render** (`render.yaml`): New → Blueprint, choose this repository. It uses
+the free plan: no card needed, but boards are lost whenever the service
+restarts or redeploys, and it sleeps after ~15 minutes without visitors. To
+keep boards, follow the note at the top of `render.yaml` (paid plan + disk).
+
+**Your own server (VPS)** with Docker:
+
+```bash
+docker build -t whiteboard .
+docker run -d --restart unless-stopped -p 127.0.0.1:1234:1234 \
+  -e TRUST_PROXY=1 -v whiteboard-data:/data whiteboard
+```
+
+Then put HTTPS in front, e.g. Caddy with `whiteboard.example.com {
+reverse_proxy 127.0.0.1:1234 }` (it gets a certificate and passes
+WebSockets through). Without Docker: `npm ci && npm run build && npm start`
+under a process manager (systemd, pm2), same proxy.
+
+Whatever the host: serve over HTTPS, set `TRUST_PROXY=1` only when a proxy is
+in front, keep `DATA_DIR` on a disk that survives restarts, and run a single
+instance (rooms live in one process's memory).
 
 ## How it works
 

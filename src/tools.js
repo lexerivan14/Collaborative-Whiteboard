@@ -2,7 +2,8 @@
 // arrive in board coordinates; input.js deals with pointers and gestures.
 //
 //   pen      freehand stroke
-//   eraser   removes whole elements it touches, all at once on release
+//   eraser   rubs out the parts of pen strokes it passes over; removes whole
+//            shapes, text and notes it touches; all at once on release
 //   rect, ellipse, line, arrow   drag from one corner (or end) to the other
 //   text     click to type; click existing text to edit it
 //   note     click to place a sticky note and type on it
@@ -11,11 +12,13 @@
 
 import { newId } from './ids.js';
 import { LIMITS } from './validate.js';
-import { topHit, insideBox, normalizeBox, moveElement, NOTE, groupBounds, handleAt, resizeBox, scaleElement } from './geometry.js';
+import { topHit, insideBox, normalizeBox, moveElement, NOTE, groupBounds, handleAt, resizeBox, scaleElement,
+  elementBounds, segmentDistance, densify, keptRuns } from './geometry.js';
 
 const MIN_DIST = 0.75;     // screen px between freehand points
 const MIN_SHAPE = 3;       // screen px a shape must be dragged
 const HIT_SLOP = 6;        // screen px of slack when touching elements
+const ERASER_RADIUS = 10;  // screen px the eraser rubs out around the pointer
 const SHAPES = new Set(['rect', 'ellipse', 'line', 'arrow']);
 
 /**
@@ -33,6 +36,10 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
   /** Ids of selected elements, in selection order. */
   let selected = [];
   const fade = new Set();       // elements the eraser will remove
+  /** Pen strokes the eraser has rubbed part of: id -> {el, points, keep}. */
+  const cuts = new Map();
+  let pieces = [];              // what is left of those strokes, for the preview
+  const near = new Map();       // id -> bounds of pen strokes, during one erase
   let moved = [];               // selected elements at their dragged position
   let marquee = null;
   let version = 0;              // bumps when fade or the hidden set changes
@@ -67,18 +74,46 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
 
   function eraseAlong(a, b) {
     const elements = model.strokes();
+    let grew = false;
+    // Pen strokes: rub out the points within reach of the eraser's path.
+    const radius = ERASER_RADIUS / scale();
+    for (const el of elements) {
+      if (el.tool !== 'pen') continue;
+      const r = radius + el.width / 2;
+      let cut = cuts.get(el.id);
+      if (!cut) {
+        let box = near.get(el.id);
+        if (!box) { box = elementBounds(el); near.set(el.id, box); }
+        if (Math.max(a.x, b.x) < box.minX - radius || Math.min(a.x, b.x) > box.maxX + radius
+          || Math.max(a.y, b.y) < box.minY - radius || Math.min(a.y, b.y) > box.maxY + radius) continue;
+        const points = densify(el.points, Math.max(r / 2, 0.25));
+        cut = { el, points, keep: points.map(() => true) };
+      }
+      let hit = false;
+      cut.points.forEach((p, i) => {
+        if (cut.keep[i] && segmentDistance(p, a, b) <= r) { cut.keep[i] = false; hit = true; }
+      });
+      if (hit) { cuts.set(el.id, cut); grew = true; }
+    }
+    if (grew) pieces = [...cuts.values()].flatMap(piecesOf);
+    // Everything else goes whole.
     const step = Math.max(slop() / 2, 0.5);
     const n = Math.min(500, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
-    let grew = false;
     for (let i = 0; i <= n; i++) {
       const t = n ? i / n : 0;
       const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       for (let k = elements.length - 1; k >= 0; k--) {
         const el = elements[k];
-        if (!fade.has(el.id) && topHit([el], p, slop())) { fade.add(el.id); grew = true; }
+        if (el.tool !== 'pen' && !fade.has(el.id) && topHit([el], p, slop())) { fade.add(el.id); grew = true; }
       }
     }
     if (grew) changed(true);
+  }
+
+  /** The pen strokes left of a rubbed stroke. */
+  function piecesOf({ el, points, keep }) {
+    return keptRuns(points, keep, LIMITS.maxPointsPerStroke)
+      .map((run) => ({ id: newId(), tool: 'pen', color: el.color, width: el.width, points: run }));
   }
 
   // ---- select ----
@@ -201,7 +236,9 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
       const [a, b] = current.points;
       if (Math.hypot(b.x - a.x, b.y - a.y) * scale() >= MIN_SHAPE) model.addStroke(current);
     } else if (g.kind === 'erase') {
-      if (fade.size) model.removeStrokes([...fade]);
+      const replacements = new Map([...fade].map((id) => [id, []]));
+      for (const [id, cut] of cuts) replacements.set(id, piecesOf(cut));
+      if (replacements.size) model.spliceStrokes(replacements);
     } else if (g.kind === 'marquee' && marquee) {
       const inside = model.strokes().filter((el) => insideBox(el, marquee)).map((el) => el.id);
       selected = g.shift ? [...new Set([...selected, ...inside])] : inside;
@@ -214,9 +251,12 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
   }
 
   function reset() {
-    const big = fade.size > 0 || moved.length > 0;
+    const big = fade.size > 0 || cuts.size > 0 || moved.length > 0;
     current = null;
     fade.clear();
+    cuts.clear();
+    near.clear();
+    pieces = [];
     moved = [];
     marquee = null;
     changed(big);
@@ -236,7 +276,8 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
     current: () => current,
     /**
      * What to draw besides the board: fade (ids the eraser will remove), hide
-     * (ids drawn elsewhere, e.g. while being moved), moved copies, the
+     * (ids drawn elsewhere, e.g. while being moved or rubbed out), moved
+     * copies, pieces (what the eraser leaves of rubbed strokes), the
      * selection box and the selection.
      */
     overlay: () => {
@@ -244,8 +285,9 @@ export function createTools({ model, settings, camera, onChange, onEditText }) {
       return {
         version,
         fade,
-        hide: moved.length ? new Set(sel) : new Set(),
+        hide: new Set([...(moved.length ? sel : []), ...cuts.keys()]),
         moved,
+        pieces,
         marquee,
         selected: moved.length ? moved : selectedElements(),
       };

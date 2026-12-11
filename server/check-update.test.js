@@ -48,6 +48,18 @@ describe('checkUpdate', () => {
     expect(checkUpdate(undo, { ...opts, doc: server }).ok).toBe(true);
   });
 
+  it('accepts the eraser splitting a stroke into pieces in its place', () => {
+    const doc = new Y.Doc();
+    const server = new Y.Doc();
+    for (const u of updatesFrom((d) => d.getArray('strokes').push([stroke('a'), stroke('b'), stroke('c')]), doc)) Y.applyUpdate(server, u);
+    const [split] = updatesFrom((d) => d.transact(() => {
+      const list = d.getArray('strokes');
+      list.delete(1, 1);
+      list.insert(1, [stroke('b1'), stroke('b2')]);
+    }), doc);
+    expect(checkUpdate(split, { ...opts, count: 3, doc: server })).toEqual({ ok: true, added: 2 });
+  });
+
   it('accepts setting and changing the title, and does not count it as strokes', () => {
     const doc = new Y.Doc();
     const server = new Y.Doc();
